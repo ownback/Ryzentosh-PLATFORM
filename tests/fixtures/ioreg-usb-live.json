@@ -241,6 +241,8 @@
    ]
   }
  ],
+ "hw_model": "MacPro7,1",
+ "license": "SPDX-License-Identifier: BSD-3-Clause",
  "macos": "25G241",
  "note": "read-only ioreg -rc AppleUSBXHCIPCI -l, with USBToolBox 1.2.0 + UTBMap loaded; facts only"
 }

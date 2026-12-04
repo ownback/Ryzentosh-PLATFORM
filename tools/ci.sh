@@ -5,3 +5,4 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 -I -W error -m unittest discover -s tests -v
 python3 -I tools/usbmap.py check
+tools/build.sh >/dev/null

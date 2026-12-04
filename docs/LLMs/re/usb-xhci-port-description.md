@@ -83,7 +83,7 @@ or c is 3.x and self is 2.0, it calls `c->registerCompanionPort(self)` (back-lin
 Live explanation (XH00, 600-series chipset xHCI, `UsbHostControllerProtocolRevision` 3.2) [I, consistent with all 8 created nodes]: the controller exposes two USB3
 caps (port 1; ports 2-5) before the USB2 cap (ports 6-17). The scan keeps o3 = 2, c3 = 4, o2 = 6, c2 = 12. Then HS01(6)→port 2 (not created), HS02(10)→port 6 =
 HS01 (a USB2 port, so HS02 and, by back-link, HS01 get 1.x/2.0 companions = each other), HS04(11)→port 7 (none), HS03(15)→port 11 = HS04, HS05/HS06→12/13 (none),
-SS01(1) is outside [2,5] (no lookup), SS02(5)→port 9 (none). On the Ryzen CPU xHCIs (USB2 cap 1-2, USB3 cap 3-4) the rule gives HS0k↔SS0k. [V live]
+SS01(1) and SS02(5) get no companion of their own: USB 3 ports never ask (follow-up D), so they only get a link when a USB 2 port names them (here none does). On the Ryzen CPU xHCIs (USB2 cap 1-2, USB3 cap 3-4) the rule gives HS0k↔SS0k. [V live]
 
 Description that pairs right: put `kUSBCompanionIndex` (integer) on the USB2 entry = SS port number − 1 (HS01: 0, HS02: 4); USB3 ports never ask (Follow-up D),
 the back-link covers them. A USB2-only connector whose position lands on another created port (HS03) needs an index that
@@ -136,7 +136,7 @@ where present}; set outside these binaries. [V live] The xHCI ACPI children are 
   registers general interest for cable notifications; failure only logs. `cableChangeOccurred` evaluates `MODU`. No use of `UsbCPortNumber`, `_DSM`, or a Type-C
   port controller in these classes. [V 0xb66; 30-variant has the same string refs at 0x25d93/0x25dc4/0x26040/0x26405]
 - So a CPU-xHCI port with UsbConnector 9 becomes Type-C class only if XHC0/XHC1 define `MODU` (an Apple method); without it, the port stays a plain port and only gains the
-  inert `kUSBHostPortExternalDevicePowerController`. Whether this firmware has MODU/RTPC/GPOC/TMG was not read (ACPI tables are not exposed in the registry here). [V code; open firmware]
+  inert `kUSBHostPortExternalDevicePowerController`. Firmware: the BIOS 4005 DSDT and SSDTs (dump of 2026-11) contain none of MODU, RTPC, GPOC, TMG, SPWR, SRST, U3SD, LS/FS/HS/SS/SSP (checked later by the PLATFORM Lead and the reviewer), so every port is a plain port. [V code, V dump]
 
 ### C. Visibility of PRT nodes to the walk
 - `getAcpiPort` checks only `safeMetaCast<IOACPIPlatformDevice>`, location and `_UPC`; no registered/matched state, no `_STA`, no `isInactive`. `fromPath` and the
@@ -161,5 +161,5 @@ where present}; set outside these binaries. [V live] The xHCI ACPI children are 
   (XHC0, XHC1, XH00). [V setName @0x404c; I xnu compareName semantics]
 - `AppleUSBHostMergeProperties::probe` @0x6dc merges `IOProviderParentMergeProperties` into the provider's parent and `IOProviderMergeProperties` into the provider, then returns
   NULL (never attaches). `MergeDictionaryIntoProvider` @0x7a8: an existing OSDictionary property (e.g. `ports`) is merged key by key, other values are replaced. [V]
-- Ports are created from a block in `AppleUSBHostController::powerStateDidChangeTo` (tail call to createPorts @0x11569), not in start; that the merge always lands first is
-  not proven here (Apple's iMac20,1 personality relies on it). [V call site; open ordering]
+- Ports are created from a block in `AppleUSBHostController::powerStateDidChangeTo` (tail call to createPorts @0x11569), not in start; that the merge lands first is by design (review, [V] @0xdd96, @0x1051c, @0x1066a: `start` registers a first-match notification on itself; the handler changes the power state, which leads to `createPorts`);
+  what is inferred is xnu delivering that notification after all catalogue candidates are probed. Apple's iMac20,1 personality relies on the same order. [V call sites; I xnu]

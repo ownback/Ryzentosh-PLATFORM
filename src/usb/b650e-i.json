@@ -235,5 +235,6 @@
  ],
  "models": [
   "MacPro7,1"
- ]
+ ],
+ "license": "SPDX-License-Identifier: BSD-3-Clause"
 }

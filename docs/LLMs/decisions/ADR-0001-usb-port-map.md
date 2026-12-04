@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: BSD-3-Clause -->
 # ADR-0001: USB port map as Apple-style personalities (replaces USBToolBox + UTBMap)
 
-Status: **proposed** (Project Lead, claude-sonnet-5-5/high; independent review pending). Issue: [PLATFORM#8](https://github.com/ownback/Ryzentosh-PLATFORM/issues/8).
+Status: **proposed** (Project Lead, claude-sonnet-5-5/high; reviewed by claude-fable-5-2/high, first pass CHANGES REQUESTED, folded in). Issue: [PLATFORM#8](https://github.com/ownback/Ryzentosh-PLATFORM/issues/8).
 Evidence: [usb-xhci-port-description.md](../re/usb-xhci-port-description.md) (RE of 25G241), the live IORegistry of 2026-12-04 and the recorded UTBMap (`tests/fixtures/`).
 
 ## Context
 
-- Today two kexts describe the ports: `USBToolBox.kext` (engine, 1.2.0, loaded through Lilu's dependency chain) and `UTBMap.kext` (codeless map).
+- Today two kexts describe the ports: `USBToolBox.kext` (engine, 1.2.0; it links Apple's `AppleUSBHostMergeProperties`, not Lilu) and `UTBMap.kext` (codeless map).
   The engine merges `port-count`/`ports` into the controllers **and removes the firmware's ACPI port children** (`ACPI removed by USBToolBox` is set on
   all four controllers' ACPI nodes).
 - A real Mac describes its ports in one of two ways: ACPI children of the controller with `_UPC`/`_PLD` (every Mac whose firmware Apple writes), or
   `AppleUSBHostMergeProperties` personalities keyed by controller name and model in `AppleUSBHostPlatformProperties.kext` (25G241 ships `iMac20,1`,
   `iMac20,2` and `iMacPro1,1`). Both end in `AppleUSBXHCIPCI::createPort` (RE §1).
-- The board's firmware (ASUS ROG STRIX B650E-I, BIOS 4005) puts `RHUB/PRT<n>` devices under each controller. Apple's lookup (`getAcpiPort`) matches children by `_ADR`
+- The board's firmware (ASUS ROG STRIX B650E-I, BIOS 4005) puts an `RHUB` with one port device per port under each controller (`PRT<n>` on the CPU xHCIs, `POT<x>` on the chipset xHCI; `_ADR` = the root-hub port number, which is not the ordinal in the name). Apple's lookup (`getAcpiPort`) matches children by `_ADR`
   and `_UPC`; its types are imperfect (a USB 2-only Type-A port is declared type 3).
 - Apple stops after **15 created ports per controller** in 25G241 (RE §3). The chipset xHCI (`1022:43f7`) has 17 ports; today 8 are mapped.
 - Live defect found by the comparison: on the chipset controller the USB 3 nodes have **no companion** and USB 2 ports pair with **each other** (RE §4), because
@@ -40,8 +40,7 @@ Describe the ports as **codeless personalities of class `AppleUSBHostMergeProper
 ### Port types
 
 `UsbConnector` is the ACPI `_UPC` type Apple's code reads: 0 Type A (USB 2), 3 USB 3 Type A, 8/9/10 Type C, 255 internal. Both halves of one connector carry the
-same value (as on Apple's iMac personalities). Apple special-cases only 9 (Type-C port class when an ACPI port device exists), 255 and 2; the map uses 10 for the two
-USB-C ports without a Type-C controller, as the firmware does, so no Type-C class is requested.
+same value (as on Apple's iMac personalities). Apple special-cases only 9 (Type-C port class when an ACPI port device exists), 255 and 2; the map uses 10 for the chipset controller's USB-C port (no Type-C controller, as the firmware says) and 9 for the CPU xHCI's USB-C port with DisplayPort (also as the firmware says; the Type-C class additionally needs a `MODU` method the firmware does not have, so it is a plain port).
 Internal devices (USB audio, MediaTek Bluetooth) are 255. Unwired ports are not listed (Apple powers them off). The chipset controller has 17 ports and 8 are mapped; the old map left out the front-panel header ports and the
 AURA controller (the case has no front panel). Adding every header would be 8 + 9 = 17 > 15, so using a header later needs a choice, not just entries.
 
@@ -66,7 +65,13 @@ AURA controller (the case has no front panel). Adding every header would be 8 + 
 
 ## Risks and open points
 
-- **Firmware ACPI children stay.** Without USBToolBox the `RHUB/PRT<n>` devices remain in the ACPI plane. Follow-up A-C: Apple's `getAcpiPort` finds `PRT<n>` (the walk descends into RHUB), but with a
+- **A personality that does not match fails open, and badly.** If `model` differs from the running SMBIOS model, Apple falls back to the firmware's `_UPC`. In BIOS 4005 the chipset
+  `GUPC` returns connectable = 0 for ports 11, 12, 16 and 17 and Apple rejects such ports: the USB audio device (11) and the MediaTek Bluetooth (16) would disappear while the rear ports still work.
+  Guards: `check` rejects Apple's three x86 models and an empty list; `verify-live` fails when `hw.model` is not in `models`; the EFI side should cross-check `SystemProductName` against `models`
+  when a model change is staged. The chipset controller only has the ACPI name `XH00` because the EFI's ACPI patch ("unconditional chipset xHCI + ports", BIOS 4005 DSDT line 13497) is in place;
+  the map depends on that patch too.
+- **Old and new map must never be enabled together:** `ports` merges key by key, and two name sets covering the same port numbers would create duplicates (first match wins, the other entry is unused).
+- **Firmware ACPI children stay.** Without USBToolBox the `RHUB` port devices remain in the ACPI plane. Follow-up A-C: Apple's `getAcpiPort` finds `PRT<n>` (the walk descends into RHUB), but with a
   `ports` table the entry always wins (connectable and type are never read, no port is rejected), the extra keys are inert for plain ports, and `UsbConnector` 9 selects the Type-C class only if the
   controller node defines `MODU`. The firmware's DSDT/SSDTs define none of `MODU`, `RTPC`, `GPOC`, `TMG`, `SPWR`, `SRST` (strings checked in the BIOS 4005 dump), so every port is a plain port. [V code, V dump]
   Unproven: whether a `_STA` = 0 device gets a node at all (irrelevant to the result), and that the merge always lands before `createPorts` (Apple's iMac personalities depend on the same order; the device test settles it).

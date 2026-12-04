@@ -102,6 +102,10 @@ def snapshot_live():
     return parse_ioreg(out)
 
 
+def hw_model():
+    return subprocess.run(["/usr/sbin/sysctl", "-n", "hw.model"], check=True, capture_output=True, text=True).stdout.strip()
+
+
 def main(argv):
     if len(argv) >= 2 and argv[1] == "snapshot":
         data = snapshot_live()
@@ -111,7 +115,10 @@ def main(argv):
     else:
         sys.stderr.write(__doc__)
         return 2
-    json.dump({"controllers": data}, sys.stdout, indent=2, sort_keys=True)
+    doc = {"controllers": data}
+    if argv[1] == "snapshot":
+        doc["hw_model"] = hw_model()
+    json.dump(doc, sys.stdout, indent=2, sort_keys=True)
     sys.stdout.write("\n")
     return 0
 

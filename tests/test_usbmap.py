@@ -39,7 +39,10 @@ class MapTests(unittest.TestCase):
         """Keys and classes equal those of Apple's iMac20,1-XHC1 personality (including the `model` filter)."""
         if not os.path.exists(APPLE_PLATFORM_PROPS):
             self.skipTest("Apple's AppleUSBHostPlatformProperties not on this host")
-        apple = plistlib.loads(usbmap.read_bytes(APPLE_PLATFORM_PROPS))["IOKitPersonalities_x86_64"]["iMac20,1-XHC1"]
+        try:
+            apple = plistlib.loads(usbmap.read_bytes(APPLE_PLATFORM_PROPS))["IOKitPersonalities_x86_64"]["iMac20,1-XHC1"]
+        except KeyError:
+            self.skipTest("this macOS build has no iMac20,1 x86 personality")
         ours = next(iter(usbmap.personalities(self.data).values()))
         for key in ("CFBundleIdentifier", "IOClass", "IOProviderClass"):
             self.assertEqual(ours[key], apple[key])
@@ -118,7 +121,58 @@ class MapTests(unittest.TestCase):
                     self.assertIsNone(p["companion"])
 
 
+class SchemaTests(unittest.TestCase):
+    """Values Apple would read differently from the checker's model must fail loudly, not pass or crash."""
+
+    def mutate(self, fn):
+        d = copy.deepcopy(usbmap.load())
+        fn(d)
+        return usbmap.check_data(d)
+
+    def test_bool_float_string_and_huge_values_are_rejected(self):
+        bad = [
+            lambda d: ctrl(d, "XH00")["ports"][2].__setitem__("companion_index", False),
+            lambda d: ctrl(d, "XH00")["ports"][2].__setitem__("companion_index", 0.0),
+            lambda d: ctrl(d, "XH00")["ports"][2].__setitem__("companion_index", "0"),
+            lambda d: ctrl(d, "XH00")["ports"][4].__setitem__("companion_index", 2 ** 40),
+            lambda d: ctrl(d, "XHC2")["ports"][0].__setitem__("connector", False),
+            lambda d: ctrl(d, "XHC2")["ports"][0].__setitem__("number", "1"),
+            lambda d: ctrl(d, "XHC2").__setitem__("port_count", 1.0),
+            lambda d: ctrl(d, "XHC2")["ports"][0].__setitem__("speed", "fast"),
+        ]
+        for i, fn in enumerate(bad):
+            self.assertTrue(self.mutate(fn), "mutation %d was accepted" % i)
+
+    def test_a_renamed_controller_does_not_crash_the_checker(self):
+        d = copy.deepcopy(usbmap.load())
+        ctrl(d, "XHC2")["name"] = "XHC9"
+        # run_check reads the repo files, so exercise the pieces it uses on mutated data
+        self.assertEqual(usbmap.check_data(d), [])
+        self.assertTrue(usbmap.compare_utbmap(d, {k: {"port-count": 1, "ports": {}} for k in ("XH00", "XHC0", "XHC1", "XHC2")}))
+
+    def test_apple_x86_models_are_rejected(self):
+        for m in ("iMac20,1", "iMac20,2", "iMacPro1,1"):
+            self.assertTrue(self.mutate(lambda d, m=m: d.__setitem__("models", ["MacPro7,1", m])))
+
+    def test_missing_or_empty_models_are_rejected(self):
+        self.assertTrue(self.mutate(lambda d: d.__setitem__("models", [])))
+        self.assertTrue(self.mutate(lambda d: d.pop("models")))
+
+    def test_hs_to_hs_companion_is_rejected(self):
+        def fn(d):
+            x = ctrl(d, "XH00")
+            by = {p["number"]: p for p in x["ports"]}
+            by[11]["companion"], by[15]["companion"] = 15, 11
+        self.assertTrue(any("other speed" in e for e in self.mutate(fn)))
+
+
 class VerifyLiveTests(unittest.TestCase):
+    def test_wrong_hw_model_fails_verify_live(self):
+        data = usbmap.load()
+        snap = usbmap.load(usbmap.FIX_IOREG)
+        snap["hw_model"] = "iMac20,1"
+        self.assertTrue(any("hw.model" in e for e in usbmap.verify_live(data, snap)))
+
     def test_old_map_fails_exactly_where_the_new_map_differs(self):
         """The recorded live tree is the OLD map: only the chipset controller's companions and
         the cosmetic registry names differ. CPU controllers and every connector already agree."""
@@ -130,7 +184,7 @@ class VerifyLiveTests(unittest.TestCase):
 
     def test_a_tree_equal_to_the_map_passes(self):
         data = usbmap.load()
-        snap = {"controllers": []}
+        snap = {"hw_model": data["models"][0], "controllers": []}
         pred = {c["name"]: usbmap.predict_companions(c) for c in data["controllers"]}
         for c in data["controllers"]:
             snap["controllers"].append({
@@ -182,6 +236,31 @@ class CompanionModelTests(unittest.TestCase):
 
 
 class IoregParserTests(unittest.TestCase):
+    def test_companion_path_is_resolved_to_a_port_number(self):
+        base = "IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GP17@8,1/IOPP/XHC0@0,3/XHC0@60000000/"
+        text = "\n".join([
+            "+-o XHC0@60000000  <class AppleUSBXHCIPCI, id 0x1, registered>",
+            "  | {",
+            '  |   "port-count" = <04000000>',
+            "  | }",
+            "  +-o HS01@60100000  <class AppleUSB20XHCIPort, id 0x2, registered>",
+            "  |   {",
+            '  |     "usb-port-number" = <01000000>',
+            '  |     "UsbProtocol (2.0)" = Yes',
+            '  |     "locationID" = 1611661312',
+            '  |     "UsbProtocolCompanion (3.x)" = "%sSS01@60300000"' % base,
+            "  |   }",
+            "  +-o SS01@60300000  <class AppleUSB30XHCIPort, id 0x3, registered>",
+            "  |   {",
+            '  |     "usb-port-number" = <03000000>',
+            '  |     "UsbProtocol (3.x)" = Yes',
+            '  |     "locationID" = 1613758464',
+            '  |     "UsbProtocolCompanion (2.0)" = "%sHS01@60100000"' % base,
+            "  |   }",
+        ])
+        c = usbmap_ioreg.parse_ioreg(text)[0]
+        self.assertEqual([(p["number"], p["companion"]) for p in c["ports"]], [(1, 3), (3, 1)])
+
     def test_live_fixture_matches_parser_shape(self):
         snap = usbmap.load(usbmap.FIX_IOREG)
         names = [c["name"] for c in snap["controllers"]]
