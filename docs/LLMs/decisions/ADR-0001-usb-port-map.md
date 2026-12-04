@@ -48,7 +48,7 @@ AURA controller (the case has no front panel). Adding every header would be 8 + 
 
 | | Option | Verdict |
 |---|---|---|
-| A | **Personalities of `AppleUSBHostMergeProperties` (Apple's own mechanism for x86 iMacs)** | **Chosen.** No code, no Lilu, no kext ordering, nothing of ours in the USB path at runtime. |
+| A | **Personalities of `AppleUSBHostMergeProperties` (Apple's own mechanism for x86 iMacs)** | **Chosen.** No code, no kext ordering, nothing of ours in the USB path at runtime. |
 | B | Keep USBToolBox + UTBMap | Rejected: a third-party engine that deletes ACPI nodes and sets keys Apple ignores; wrong companions on the chipset xHCI; not in the end-state tree. |
 | C | Our own USB map engine in code | Rejected: Apple's code already does the job from data; code adds risk for no parity gain. |
 | D | Use the firmware's ACPI `_UPC`/`_PLD` alone (the way a non-iMac Mac does) | Not chosen: its types are wrong in places (USB 2-only Type-A declared 3), the XHC0 `HS02` is type 0 while its `SS02` is 3, and 17 ports exceed the 15-port limit. An SSDT correction belongs in Ryzentosh-ACPI if ever needed. |
@@ -68,13 +68,13 @@ AURA controller (the case has no front panel). Adding every header would be 8 + 
 - **A personality that does not match fails open, and badly.** If `model` differs from the running SMBIOS model, Apple falls back to the firmware's `_UPC`. In BIOS 4005 the chipset
   `GUPC` returns connectable = 0 for ports 11, 12, 16 and 17 and Apple rejects such ports: the USB audio device (11) and the MediaTek Bluetooth (16) would disappear while the rear ports still work.
   Guards: `check` rejects Apple's three x86 models and an empty list; `verify-live` fails when `hw.model` is not in `models`; the EFI side should cross-check `SystemProductName` against `models`
-  when a model change is staged. The chipset controller only has the ACPI name `XH00` because the EFI's ACPI patch ("unconditional chipset xHCI + ports", BIOS 4005 DSDT line 13497) is in place;
-  the map depends on that patch too.
+  when a model change is staged. The chipset controller only has the ACPI name `XH00` because the EFI's ACPI patch that makes the chipset PCIe tree unconditional (BIOS 4005 DSDT, `Device (XH00)` inside the `If` at line 12901) is in place;
+  the map depends on that patch. (The separate patch at line 13497 only wraps `RHUB` and the `POT` port devices, which the map does not need: with a `ports` table Apple never reads them.)
 - **Old and new map must never be enabled together:** `ports` merges key by key, and two name sets covering the same port numbers would create duplicates (first match wins, the other entry is unused).
 - **Firmware ACPI children stay.** Without USBToolBox the `RHUB` port devices remain in the ACPI plane. Follow-up A-C: Apple's `getAcpiPort` finds `PRT<n>` (the walk descends into RHUB), but with a
   `ports` table the entry always wins (connectable and type are never read, no port is rejected), the extra keys are inert for plain ports, and `UsbConnector` 9 selects the Type-C class only if the
   controller node defines `MODU`. The firmware's DSDT/SSDTs define none of `MODU`, `RTPC`, `GPOC`, `TMG`, `SPWR`, `SRST` (strings checked in the BIOS 4005 dump), so every port is a plain port. [V code, V dump]
-  Unproven: whether a `_STA` = 0 device gets a node at all (irrelevant to the result), and that the merge always lands before `createPorts` (Apple's iMac personalities depend on the same order; the device test settles it).
+  Unproven: whether a `_STA` = 0 device gets a node at all (irrelevant to the result), and that xnu delivers the first-match notification only after all candidates are probed. By design the merge lands first: `AppleUSBHostController::start` registers a first-match notification on itself and `createPorts` runs only from `powerStateDidChangeTo` (RE follow-up E, confirmed in review); Apple's iMac personalities rely on the same order. The device test settles the remainder.
 - Companion pairing on the chipset controller relies on `kUSBCompanionIndex` being honoured as RE reads it (follow-up D). The device test (`verify-live`) checks every companion.
 - The chipset controller's protocol-capability layout (USB 3 ports 1-5, USB 2 ports 6-17, two USB 3 capabilities) is **inferred** from the live nodes and Apple's code; it reproduces
   all eight live companion links (checker, `model` section). The device test settles it.

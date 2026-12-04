@@ -161,14 +161,32 @@ def check_schema(data):
                 errs.append("model %s has Apple personalities for XHC1 that would merge into ours" % m)
     if not isinstance(data.get("id"), str) or not data.get("id"):
         errs.append("id missing")
-    for c in data.get("controllers", []):
+    if not isinstance(data.get("version"), str) or not data.get("version"):
+        errs.append("version must be a non-empty string")
+    if not isinstance(data.get("controllers"), list) or not data["controllers"]:
+        errs.append("controllers must be a non-empty list")
+        return errs
+    for c in data["controllers"]:
+        if not isinstance(c, dict):
+            errs.append("controller entry is not an object")
+            continue
         name = c.get("name")
         if not isinstance(name, str) or not name:
             errs.append("controller without a name")
             continue
         if not _isint(c.get("port_count"), 1, UINT32 - 1):
             errs.append("%s: port_count must be an int in 1..2^32-1" % name)
-        for p in c.get("ports", []):
+        prot = c.get("protocols")
+        if not (isinstance(prot, list) and prot and all(
+                isinstance(x, list) and len(x) == 3 and all(type(v) is int for v in x) and x[0] in (2, 3) for x in prot)):
+            errs.append("%s: protocols must be a list of [2|3, first port, count]" % name)
+        if not isinstance(c.get("ports"), list) or not c["ports"]:
+            errs.append("%s: ports must be a non-empty list" % name)
+            continue
+        for p in c["ports"]:
+            if not isinstance(p, dict):
+                errs.append("%s: port entry is not an object" % name)
+                continue
             where = "%s %s" % (name, p.get("name"))
             if not isinstance(p.get("name"), str) or not p["name"]:
                 errs.append("%s: port without a name" % name)
@@ -309,7 +327,7 @@ def check_model_against_live(data, snap):
         for p in bare["ports"]:
             p.pop("companion_index", None)
         pred = predict_companions(bare)
-        for lp in live[c["name"]]["ports"]:
+        for lp in live.get(c["name"], {}).get("ports", []):
             got = pred.get(lp["number"])
             if got != lp["companion"]:
                 errs.append("%s port %d: model predicts companion %r, live shows %r"
@@ -322,7 +340,9 @@ def verify_live(data, snap):
     speed, and the intended companion for every port."""
     errs = compare_ioreg(data, snap)
     model = snap.get("hw_model")
-    if model not in data["models"]:
+    if model is None:
+        errs.append("snapshot has no hw_model: take it with `usbmap_ioreg.py snapshot` (not `parse`) or run verify-live without a file")
+    elif model not in data["models"]:
         errs.append("hw.model %r is not in the map's models %r: Apple's matching would reject every personality "
                     "and the firmware _UPC (connectable = 0 on the internal ports) would apply" % (model, data["models"]))
     live = {c["name"]: {p["number"]: p for p in c["ports"]} for c in snap["controllers"]}

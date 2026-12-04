@@ -98,7 +98,6 @@ yields no port (e.g. ≥ port-count). Alternative: `UsbCompanionSS`/`UsbCompanio
 
 ## Open
 - Exact protocol-capability layout of the chipset xHCI (read PCI MMIO or enable AppleUSBXHCI debug logging to see "port %d USB 3.%x").
-- Why XHC0 HS01 (UsbConnector 9) is an AppleUSB20XHCIPort, not TypeCPort: answered in Follow-up B (ACPI children removed, and the class also needs `MODU`).
 - Success path of the `UsbCompanionXX` matching wait (Ghidra removed blocks around `waitForMatchingService`).
 
 ## Follow-up (2026-12-04): firmware RHUB/PRTn kept, codeless AppleUSBHostMergeProperties personality

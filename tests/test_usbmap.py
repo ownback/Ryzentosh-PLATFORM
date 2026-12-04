@@ -149,6 +149,29 @@ class SchemaTests(unittest.TestCase):
         # run_check reads the repo files, so exercise the pieces it uses on mutated data
         self.assertEqual(usbmap.check_data(d), [])
         self.assertTrue(usbmap.compare_utbmap(d, {k: {"port-count": 1, "ports": {}} for k in ("XH00", "XHC0", "XHC1", "XHC2")}))
+        snap = usbmap.load(usbmap.FIX_IOREG)
+        self.assertTrue(usbmap.compare_ioreg(d, snap))
+        usbmap.check_model_against_live(d, snap)  # must not raise
+        self.assertTrue(usbmap.verify_live(d, snap))
+
+    def test_structural_damage_gives_errors_not_tracebacks(self):
+        bad = [
+            lambda d: d.pop("controllers"),
+            lambda d: ctrl(d, "XHC0").pop("ports"),
+            lambda d: ctrl(d, "XHC0").pop("protocols"),
+            lambda d: ctrl(d, "XHC0").__setitem__("protocols", [[2, "1", 2]]),
+            lambda d: d["controllers"].__setitem__(0, "XH00"),
+            lambda d: ctrl(d, "XHC0")["ports"].__setitem__(0, 5),
+            lambda d: d.__setitem__("version", 1),
+        ]
+        for i, fn in enumerate(bad):
+            self.assertTrue(self.mutate(fn), "mutation %d was accepted" % i)
+
+    def test_parse_snapshot_without_model_is_reported(self):
+        data = usbmap.load()
+        snap = usbmap.load(usbmap.FIX_IOREG)
+        snap.pop("hw_model")
+        self.assertTrue(any("no hw_model" in e for e in usbmap.verify_live(data, snap)))
 
     def test_apple_x86_models_are_rejected(self):
         for m in ("iMac20,1", "iMac20,2", "iMacPro1,1"):
