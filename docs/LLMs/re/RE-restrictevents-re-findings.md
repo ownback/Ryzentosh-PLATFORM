@@ -192,7 +192,7 @@ change to userspace code or data in the shared cache (what RestrictEvents does) 
 
 ## Other Mac Pro-only surfaces (found in review)
 
-`/System/Library/CoreServices/Applications/Expansion Slot Utility.app` and `/System/Library/CoreServices/Memory Slot Utility.app` exist on 25G241 and also link ExpansionSlotSupport. They are opened from the notifications' "Learn More"/the About pane buttons, are not touched by RestrictEvents, and
+`/System/Library/CoreServices/Applications/Expansion Slot Utility.app` and `/System/Library/CoreServices/Memory Slot Utility.app` exist on 25G241 and also link ExpansionSlotSupport. Expansion Slot Utility is opened from the About pane's button; what opens Memory Slot Utility was not found [open]. Neither is touched by RestrictEvents, and
 what they show on another model was not reverse engineered here [open]. They are not launched automatically.
 
 ## Summary
