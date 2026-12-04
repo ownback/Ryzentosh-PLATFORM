@@ -15,11 +15,11 @@ RyzentoshPlatform.kext, first parts done: USB map merged (PR #9) and reproducibl
 This repo ships one kext, **RyzentoshPlatform.kext**: NVMe power (replaces NVMeFix), USB port map (replaces USBToolBox + UTBMap), RestrictEvents' jobs (preferably OpenCore config data), non-CPU sensors, kext-side sleep/wake. ACPI moved to Ryzentosh-ACPI. USB audio and I225-V Ethernet are parity rows with no kext work. No SSE code. Docs realigned in README, BRIEF, CLAUDE.md, ARCHITECTURE, INTERFACES, TESTPLAN and CHANGELOG (this PR).
 
 ## In flight
-- NVMe docs PR: Fable review, then undraft and message the Orchestrator, then the final report. After that the owner's brief is complete: stop.
+- NVMe docs PR #14: Fable READY on bdc9f0c (after one CHANGES REQUESTED pass; three small leftovers fixed after it). Undrafted; message sent to the Orchestrator; final report sent. The owner's brief is complete: stop.
 - E-1 (SSE removal) is the Orchestrator's EFI change; when its logs arrive: judge against the #4 criteria, update the matrix rows, close #4.
 
 ## Next step
-1. NVMe PR: review -> undraft -> message; final report.
+1. NVMe PR #14 is with the owner.
 2. After the USB boot test: close #8 with the results, update the TESTPLAN. After E-1: matrix rows, close #4.
 3. Open decisions for the owner/Orchestrator: SMBIOS model (RB-0003c; changes `models` here), J3 CPU name, APST yes/no after the NVMe A/B, BIOS PCIe ASPM option for GPP1.
 4. For the Orchestrator: the control-plane `projects.yaml` entry for this repo still carries the old scope line.

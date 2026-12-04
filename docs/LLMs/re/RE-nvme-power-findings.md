@@ -96,10 +96,11 @@ So for a generic SSD, Apple does: CC.SHN normal shutdown + D3hot on every system
 |---|---|---|
 | `SetNVMeProperties` @0x5ef5 | Location forced `External` | personality `Internal` kept |
 | `FatalHandling` @0x4cc5 | AbortAllRequests + terminate block device (disk vanishes); panic only with boot-arg `nvme` bit 0x400 | `panic("nvme: ...")` (same policy as a Mac's boot SSD) |
-| `GetPolledRequest` @0x79be | no polled request reserved | reserves a polled request (polled I/O path used by kernel core dump / hibernation image I/O) [I purpose] |
+| `GetPolledRequest` @0x79be | no polled request reserved | reserves a polled request and publishes an `IOPolledInterface` on the controller (0x7a05; today none exists) (polled I/O path used by kernel core dump / hibernation image I/O) [I purpose] |
 | `GetSaturationByteCountKey` @0x8fcd | 0 | derived from PCIe link status |
 | `SetFatalErrorString` @0x9eac | sends ABC (Auto Bug Capture) message | skipped |
 | `SetPcieASPMState` @0x1a819 | may request L1 if `CLx Enabled` | never touches ASPM |
+| `GetDefaultRequestTimeout` @0x8f0c via `IsExternalDriveTimeoutWorkAroundRequired` @0x5cb0 (vtable 0xa48) | default I/O timeout 25 s | 35 s [V code, review] |
 | `doEjectMedia` @0x12ddb | eject powers the controller off (`EnterLowPowerState`) | eject does not power off |
 
 ### Consumers outside IONVMeFamily
