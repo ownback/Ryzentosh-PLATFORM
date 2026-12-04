@@ -277,7 +277,9 @@
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>com.apple.driver.AppleUSBHostMergeProperties</key>
-		<string>1.0</string>
+		<string>1.2</string>
+		<key>com.apple.kpi.iokit</key>
+		<string>23.0.0</string>
 	</dict>
 	<key>OSBundleRequired</key>
 	<string>Root</string>

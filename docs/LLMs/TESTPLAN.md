@@ -3,7 +3,8 @@
 | Parity target | Test | Host or device | Status |
 |---|---|---|---|
 | NVMe power management (Phison E26) | idle power states reached; no timeouts under load; compare with NVMeFix | device | not started |
-| USB port map | every physical port enumerates at its speed; the map stays within macOS's per-controller port limit; internal devices present | device | not started |
+| USB port map (host) | `tools/ci.sh`: data sanity, plist in sync, equal to the live UTBMap and the live IORegistry (ports, `UsbConnector`, speed), at most 15 ports per controller, Apple's pairing rule predicts the intended companions | host (CI) | done (PR for #8) |
+| USB port map (device) | After the candidate boot: `python3 -I tools/usbmap.py verify-live` prints `ok` (ports, connectors, speeds, HS<->SS companions, registry names). Then: every rear port enumerates at its speed (a USB 3 stick in each USB-A and the USB-C ports, a USB 2 device in each USB 2 port), keyboard, mouse, Bluetooth (`0489:e0e2`) and the USB audio device present, USB audio plays; `ioreg` shows no `ACPI removed by USBToolBox`; sleep/wake x3 keeps devices | device | not started (candidate in the PR) |
 | RestrictEvents' jobs | no wrong "Mac Pro" slot/memory notifications; CPU name correct; no process patches left | device | not started |
 | Non-CPU sensors | each published SMC key reads from real hardware; absent keys are absent | device | not started |
 | Sleep/wake | sleep and wake from keyboard/mouse; no lost devices | device | not started |

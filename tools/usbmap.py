@@ -8,7 +8,10 @@ uses for the iMac20,1 / iMacPro1,1 xHCI controllers. There is no code in the kex
     usbmap.py generate [--out PATH]     write Info.plist (default src/RyzentoshPlatform/Info.plist)
     usbmap.py check                     the generated plist is in sync, the data is sane, and the
                                         map agrees with the recorded live UTBMap and live IORegistry
-    usbmap.py report                    print the comparison tables
+    usbmap.py report                    print the map as a table
+    usbmap.py verify-live [SNAP.json]   device test: compare the map with the running system
+                                        (a snapshot from usbmap_ioreg.py, or ioreg itself when omitted):
+                                        ports, UsbConnector, speed and companion pairing
 
 Run with `python3 -I` so nothing is imported from the working directory.
 """
@@ -79,7 +82,7 @@ def info_plist(data):
         "CFBundleSignature": "????",
         "CFBundleVersion": data["version"],
         "IOKitPersonalities": personalities(data),
-        "OSBundleLibraries": {MERGE_ID: "1.0"},
+        "OSBundleLibraries": {MERGE_ID: "1.2", "com.apple.kpi.iokit": "23.0.0"},
         "OSBundleRequired": "Root",
     }
 
@@ -257,6 +260,25 @@ def check_model_against_live(data, snap):
     return errs
 
 
+def verify_live(data, snap):
+    """Device test. The running IORegistry must show exactly the map: same ports, UsbConnector,
+    speed, and the intended companion for every port."""
+    errs = compare_ioreg(data, snap)
+    live = {c["name"]: {p["number"]: p for p in c["ports"]} for c in snap["controllers"]}
+    for c in data["controllers"]:
+        for p in c["ports"]:
+            lp = live.get(c["name"], {}).get(p["number"])
+            if lp is None:
+                continue
+            if lp["companion"] != p["companion"]:
+                errs.append("%s port %d (%s): companion %r live vs %r intended"
+                            % (c["name"], p["number"], p["name"], lp["companion"], p["companion"]))
+            if lp["name"] != p["name"]:
+                errs.append("%s port %d: registry name %s live vs %s in the map (cosmetic)"
+                            % (c["name"], p["number"], lp["name"], p["name"]))
+    return errs
+
+
 def run_check():
     data = load()
     errs = []
@@ -293,6 +315,18 @@ def main(argv):
         for e in errs:
             print("FAIL", e)
         print("usbmap check:", "FAILED (%d)" % len(errs) if errs else "ok")
+        return 1 if errs else 0
+    if cmd == "verify-live":
+        if len(argv) > 2:
+            snap = load(argv[2])
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import usbmap_ioreg
+            snap = {"controllers": usbmap_ioreg.snapshot_live()}
+        errs = verify_live(load(), snap)
+        for e in errs:
+            print("FAIL", e)
+        print("usbmap verify-live:", "FAILED (%d)" % len(errs) if errs else "ok")
         return 1 if errs else 0
     if cmd == "report":
         data = load()
