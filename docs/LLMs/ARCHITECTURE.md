@@ -6,7 +6,7 @@ Maintained by repo-cartographer. The USB port map exists (data + generator + che
 - `RyzentoshPlatform.kext`: one bundle with these parts, each its own IOKit personality or class, so each can be tested alone:
   - NVMe power management for the Phison E26 controller (attaches to Apple's NVMe driver stack).
   - **USB port map (exists):** one `AppleUSBHostMergeProperties` personality per xHCI controller, matched by the controller's ACPI name (`IONameMatch`), merging `port-count` and a `ports` dictionary. Codeless. See `decisions/ADR-0001-usb-port-map.md`.
-  - The RestrictEvents jobs, as config data where possible; any remainder as kext code.
+  - The RestrictEvents jobs: researched (`re/RE-restrictevents-jobs.md`). None can be replaced by `PlatformInfo` memory/PCI data; J1/J2 go away with a non-Mac-Pro SMBIOS model, J3 (CPU name) is an owner decision. No kext part is planned unless the model stays MacPro7,1.
   - Non-CPU sensors, published to VirtualSMC only for keys backed by real hardware state.
   - Kext-side sleep/wake.
 - Not here: SSE (see `re/RB-0003e-t2-presence.md`), ACPI tables, CPU sensors.
