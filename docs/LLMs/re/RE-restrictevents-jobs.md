@@ -5,13 +5,13 @@ Date: 2026-12-04. Build: macOS 26.7.1 **25G241**. Author: PLATFORM Project Lead 
 Method: read-only. Live state from `kmutil showloaded`, `nvram -p`, `sysctl`, the unified log and `system_profiler`; behaviour from the upstream source at tag 1.1.6
 (read to understand, nothing copied) and from the 25G241 binaries. Labels: **[V]** verified live or in a binary at the given place; **[I]** inferred.
 
-Licence: `acidanthera/RestrictEvents` is BSD-3-Clause (GitHub licence field). Our repo is BSD-3-Clause too, but the rule here is "understand, then reimplement": no code is taken.
+Licence: `acidanthera/RestrictEvents` is BSD-3-Clause (GitHub licence field and `LICENSE.txt` at tag 1.1.6; it is not yet listed in the control plane's `upstreams.yaml`/`PROJECT_RESEARCH.md`: the Orchestrator is asked to record it). Our repo is BSD-3-Clause too, but the rule here is "understand, then reimplement": no code is taken.
 
 ## 1. What is loaded and how it is configured [V]
 
 - `as.vit9696.RestrictEvents` **1.1.6**, loaded after Lilu 1.7.2 (`kmutil showloaded`). Injected by OpenCore (`Kernel -> Add`, comment "MacPro7,1 memory and PCI warnings off").
-- No `-revoff`, `-revbeta`, `revpatch`, `revblock`, `revcpu`, `revcpuname` in `boot-args` (`kern.bootargs`) and none of the `4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102:rev*` NVRAM variables is set
-  (`nvram -p`). The plugin runs on its **defaults** (`revpatch=auto`, `revblock=auto`).
+- No `-revoff`, `-revbeta`, `revpatch`, `revblock`, `revcpu`, `revcpuname` in `boot-args` (`kern.bootargs`) and none of the `4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102:rev*` NVRAM variables exists
+  (queried by name: `nvram 4D1FDA02-...:revpatch` etc. each report no such variable; `nvram -p` lists only the default namespace; the staged `config.plist` `NVRAM -> Add` has only `rtc-blacklist` under that GUID). The plugin runs on its **defaults** (`revpatch=auto`, `revblock=auto`).
 - The plugin range ends at Darwin 25 ("Tahoe"), so 25G241 needs no `-revbeta` [I from source].
 - SMBIOS: `MacPro7,1` (`hw.model`), `firmwareVendor` is not Apple, CPU vendor AMD (`machdep.cpu.brand_string` = the Ryzen string).
 
@@ -20,7 +20,7 @@ Licence: `acidanthera/RestrictEvents` is BSD-3-Clause (GitHub licence field). Ou
 | # | Job (RestrictEvents option) | What it does | Active here | Evidence |
 |---|---|---|---|---|
 | J1 | `revblock=auto` -> `pci` | A TrustedBSD `mpo_vnode_check_exec` policy returns `EPERM` for `/System/Library/CoreServices/ExpansionSlotNotification` and `.../MemorySlotNotification` (only when the model is `MacPro7,1`) | **yes** | launchd logs at login: `posix_spawn(...MemorySlotNotification), error 0x1 - Operation not permitted`, same for ExpansionSlotNotification [V live] |
-| J2 | `revpatch=auto` -> `pci` (+ `memtab`) | In the `cs_validate_page` path, rewrites the string `MacPro7,` to `HacPro7,` in the pages of `AboutExtension.appex` and `System Information.app`, so their Mac Pro-only PCI-slot and memory views are not built | **yes** (non-Apple firmware vendor, model MacPro7,1) | source `RestrictEvents.cpp` `processEnableUIPatch`, `performReplacements`; `MacPro7,` string present in AboutExtension [V strings] |
+| J2 | `revpatch=auto` -> `pci` (+ `memtab`) [I: from source and the conditions, not observed: the pages are patched only when the About pane is opened] | In the `cs_validate_page` path, rewrites the string `MacPro7,` to `HacPro7,` in the pages of the two apps (`AboutExtension.appex`, `System Information.app`; not the dyld cache), so their Mac Pro-only PCI-slot and memory views are not built | **yes** (non-Apple firmware vendor, model MacPro7,1) | source `RestrictEvents.cpp` `processEnableUIPatch`, `performReplacements`; `MacPro7,` string present in AboutExtension [V strings] |
 | J3 | `revpatch=auto` -> `cpuname` | In the pages of the dyld shared cache (AppleSystemInfo), replaces the generated "12-Core Intel Xeon W" with the CPU's real brand string | **yes** (non-Intel CPU, 12 cores) | source `calculatePatchedBrandString`; live `machdep.cpu.brand_string` is the AMD string [V] |
 | - | `diskread`, `asset`, `sbvmm`, `f16c`, `gmux`, `media` | Not part of `auto` | no | source |
 
@@ -39,18 +39,19 @@ check (`MatchPlatformName`) asks IOKit "is there a service whose `model` propert
 - `PlatformInfo -> Memory` / `CustomMemory` controls these inputs, but passing means describing DIMMs that do not exist (4+ devices, a fake 12-slot layout), which also misreports memory in System Information and About This Mac. That is false data, not parity.
 - With any other model the LaunchAgent never loads (`LimitLoadToHardware` = `MacPro7,1` only). **Config data that replaces it = the SMBIOS model** (OpenCore `PlatformInfo -> Generic -> SystemProductName`).
 - Code that replaces it (if the model stays MacPro7,1): a TrustedBSD exec policy that denies the two paths, as RestrictEvents does. It is a workaround for choosing a Mac Pro model.
+- Data-only routes that exist and are rejected: `launchctl disable gui/<uid>/com.apple.MemorySlotNotification` or the per-app Notifications setting. Both are per-user state on the data volume (a post-install step, not part of the machine's description, and not what a real Mac does); they would belong in Ryzentosh-POST if ever wanted.
 
 ### J1b: ExpansionSlotNotification: not needed on this board
 
 It posts card-move advice only for "slots" it finds through hard-coded Mac Pro bridge paths (`PC01/BR1A`, `PC03/BR3A`) or an `AAPL,slot-name` of exactly `Slot-<digit>` / a `PCI-Thunderbolt` property. This board has `PCI0` and no such names, so it finds no slots, has
-no advice and posts nothing [V code + live registry]. Blocking it is a no-op. **Drop it.** (Supplying `Slot-N` names would opt the board into Mac Pro advice computed from Mac Pro slot widths: wrong.)
+no advice and posts nothing [V code + live registry]. Blocking it is a no-op. **Nothing to replace.** (RestrictEvents' single `revblock` option blocks both daemons, so this only matters if the block is ever reimplemented.) (Supplying `Slot-N` names would opt the board into Mac Pro advice computed from Mac Pro slot widths: wrong.)
 
 ### J2: the Mac Pro memory and PCI views in About This Mac / System Information: a model gate
 
 - AboutExtension (System Settings -> General -> About) builds, when the gate passes, a 12-slot Mac Pro memory diagram (with the "underpopulated" warning and slot-move advice) and an 8-slot PCI section; System Information's About window adds a fixed "PCI: 8 slots" row [V].
   The report panes themselves are not model-gated.
 - Without the patch on MacPro7,1 everything shown describes a Mac Pro, not this board; no data makes it true (slot counts are fixed by the model). Nothing crashes that we can see [I].
-- The gate compares literals compiled into AboutExtension, which is why RestrictEvents patches **code pages in the dyld cache and the app at validation time**: a userspace patch, tied to every build's page layout.
+- The gate compares literals compiled into AboutExtension, which is why RestrictEvents patches **the apps' own code pages at validation time** (J3 patches the dyld cache): a userspace patch, tied to every build's page layout.
 - Config data that replaces it: the SMBIOS model again (other models: no Mac Pro views; memory section becomes the generic module list or none, no PCI section) [V code].
 - Code that replaces it: only the same page patch. We would not ship that.
 
@@ -61,7 +62,7 @@ no advice and posts nothing [V code + live registry]. Blocking it is a no-op. **
 - No property, plist, NVRAM variable or defaults key supplies a name; a kernel or IORegistry provider has nothing to publish that `CopyCPUKind` reads [V code path, I that nothing else feeds it].
 - RestrictEvents rewrites that row in the cache pages. Side effect observed live: the replacement string is longer than the original and **overwrites the neighbouring 16-core and 24-core Xeon W names** in the same table [V].
 - Independent of the model.
-- Options: (1) accept an Intel name; (2) config data: choose a `ProcessorType` with no row for 12 cores so it reads "Unknown" (honest, but `cpu-type` is also read by other consumers and RestrictEvents' own README says 8+ cores want 0x0F01; test first); (3) a flagged userspace patch workaround in
+- Options: (0) keep RestrictEvents with `revpatch=cpuname`, its existing form, and set `revcpuname` to 20 characters or fewer (upstream's recommendation), which also avoids the neighbour overwrite; (1) accept an Intel name; (2) config data: choose a `ProcessorType` with no row for 12 cores so it reads "Unknown" (honest, but `cpu-type` is also read by other consumers and RestrictEvents' own README says 8+ cores want 0x0F01; test first); (3) a flagged userspace patch workaround in
   RyzentoshCPU or here. There is no Mac parity target: no real Mac shows an AMD name.
 
 ### Not active and not needed
@@ -73,7 +74,7 @@ no advice and posts nothing [V code + live registry]. Blocking it is a no-op. **
 | Job | Needed here? | Config data | Code | Recommendation |
 |---|---|---|---|---|
 | J1a memory notification | only with MacPro7,1 | SMBIOS model (no honest memory data works) | exec policy (workaround) | gone with a non-Mac-Pro model |
-| J1b expansion notification | no (no-op) | n/a | n/a | drop now |
+| J1b expansion notification | no (no-op) | n/a | n/a | nothing to replace |
 | J2 Mac Pro views | only with MacPro7,1 | SMBIOS model | page patch (userspace) | gone with a non-Mac-Pro model; do not port |
 | J3 CPU name | cosmetic | `ProcessorType` -> "Unknown" at best | page patch | owner decision (options above); do not port into RyzentoshPlatform as a patch |
 

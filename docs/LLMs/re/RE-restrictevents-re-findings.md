@@ -48,7 +48,7 @@ record (Mac Pro 7,1 gets the memory-slot-utility flag and a 12-slot layout) [V `
 
 `InitializeDIMMS` (0x7ffc0b5bc319): slot count 4..8 selects a layout from a table; **any other count (including 2) falls back to the Mac Pro layout: 12 slots,
 system type 3**. Sizes are reduced to GB per slot. The buffer of per-slot sizes is allocated for the real count (2) but later loops walk 12 slots [V], so on
-this machine the framework reads 10 bytes past a 2-byte heap allocation [I: reads, no write seen yet].
+this machine the framework reads 10 bytes past a 2-byte heap allocation, and on the MacPro7,1 path `GetMemoryConfigs` also **writes 12 bytes back** into that buffer (0x7ffc0b5bcff6-0x7ffc0b5bcffd) [V code, review]. N = 2 therefore assumes bytes 2..11 of the buffer are zero [I, likely].
 
 **Live data on this machine [V `ioreg -p IODeviceTree -r -n memory`]:** `dimm-info` = 256 zero bytes (2 slots), `reg` = two entries of 24 GiB,
 `dimm-manufacturer` = 2 x Corsair, `slot-names`, `dimm-types` = RAM, `dimm-speeds` = 6000 MHz, `ecc-enabled` = No, no `ram-layout-architecture`.
@@ -77,14 +77,14 @@ Body text key (0x100000f78): `valid` -> MISCONFIGURED (slots not in Apple's layo
 The notification's "Learn More" action sends XPC `{messagestring: showMemory, origin: ExpansionSlotAgent}` to `com.apple.systemprofiler` (0x100000c4a).
 
 **On this machine:** 2 type-17 devices of 24 GiB each, both with a manufacturer -> N = 2 -> `population = underpopulated` -> rule 2 -> the notification
-fires at every login [V code + live `ioreg`; the end result is I because the daemon is blocked today and never ran].
+fires at every login [V code + live `ioreg`; the end result is I because the daemon is blocked today and never ran; N = 2 relies on the zero-fill assumption above, but `valid` is unreachable for any N != the populated count (2) and N >= 4, so the daemon posts either way and only the text, UNDER- or OVERPOPULATED, is uncertain].
 
 **Can OpenCore data fix it legitimately? No.** `valid` needs at least 4 populated type-17 devices, and silence also needs them placed exactly where Apple's
 Mac Pro table wants them among 12 slots. This board has 2 slots and 2 DIMMs; the only way to pass is to describe DIMMs that do not exist (4+ devices,
 split sizes, fake slot layout), which then misreports memory in System Information and About This Mac. That is false data, not parity [I, from the
 conditions above]. ECC, speed, type, part numbers and SPD (`dimm-info`) are **not** inputs to the condition [V]. The data-side fix is a model that is not a
 Mac Pro (see E). Side note: on any machine with fewer than 4 or more than 8 type-17 records the framework assumes 12 slots but allocates the per-slot
-array for the real count, then reads 12 entries (a heap over-read inside one small allocation) [V code, I effect].
+array for the real count, then reads and writes 12 entries (a heap over-read and over-write of a few bytes) [V code, I effect].
 
 ## B. ExpansionSlotNotification (J1, PCI half)
 
@@ -129,8 +129,7 @@ immediates in the code, which is why RestrictEvents must patch code pages) at 7 
   memory section.
 - **PCI section** (`FUN_10000a870`, PCISlotModel.swift): `MacPro7,1` -> 8 slots, `Mac14,8` -> 7 slots, filled from `-[SPInfoAbout populateArrayForSlots:]`
   = `FetchCardInfo` and `-[SPInfoAbout slotRecommendationsArray]` = `GetSlotRecommendations` (B); text "N slots, M in use", "arranged / not arranged in an
-  optimal configuration", a button for "Expansion Slot Utility" (not present on 25G241: `/System/Library/CoreServices/Expansion Slot Utility.app` does not
-  exist) and Apple KB HT210104. Other models: no PCI section.
+  optimal configuration", a button for "Expansion Slot Utility" (the app exists at `/System/Library/CoreServices/Applications/Expansion Slot Utility.app`; the review found it, the first pass looked in the wrong folder) and Apple KB HT210104. Other models: no PCI section.
 - The remaining sites gate SwiftUI elements of those sections (a Button in 0x1000223e0, a layout variant in 0x10002a3f0, help URLs in 0x10000bb50).
 
 System Information.app [V SystemInformation x86_64]: `MacPro7,1`/`Mac14,8` are ordinary CFStrings used once, in `-[SPAboutViewController
@@ -185,11 +184,16 @@ change to userspace code or data in the shared cache (what RestrictEvents does) 
 
 | Item | If the SMBIOS model is not MacPro7,1 (e.g. an iMac or Mac mini model) |
 |---|---|
-| A MemorySlotNotification | launchd never loads it: `LimitLoadToHardware` model = MacPro7,1 only [V plist]. Nothing to block. |
+| A MemorySlotNotification | launchd never loads it: `LimitLoadToHardware` model = MacPro7,1 only [V plist; that launchd keys it on `hw.model` is documented in launchd.plist(5)]. Nothing to block. |
 | B ExpansionSlotNotification | never loads (model MacPro7,1 or Mac14,8 only) [V plist]; even if run, `FetchPlatformInfo` fails for other models and no slots are scanned [V]. |
 | C AboutExtension | `MatchPlatformName` fails: no Mac Pro memory view (memory section = generic module list when `ASI_PhysicalMemoryIsUpgradable`, i.e. platform feature 2 not set, else none) and no PCI section [V]. |
 | C System Information | no "PCI: N slots" row in the About window; the report panes are the same for every model [V]. |
 | D processor name | not model-dependent at all: same table lookup on `cpu-type` + core count [V]. A different model only changes what OpenCore puts in SMBIOS 131 automatically [I]; with 12 cores the only rows are Xeon E5 (0x0A01) and Xeon W (0x0F02), otherwise "Unknown" [V table]. |
+
+## Other Mac Pro-only surfaces (found in review)
+
+`/System/Library/CoreServices/Applications/Expansion Slot Utility.app` and `/System/Library/CoreServices/Memory Slot Utility.app` exist on 25G241 and also link ExpansionSlotSupport. They are opened from the notifications' "Learn More"/the About pane buttons, are not touched by RestrictEvents, and
+what they show on another model was not reverse engineered here [open]. They are not launched automatically.
 
 ## Summary
 
