@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: BSD-3-Clause
+"""Host tests for the USB port map. Run: python3 -I -m unittest discover -s tests -v
+(from the repo root; the tests add tools/ to sys.path themselves)."""
+import copy
+import json
+import os
+import plistlib
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import usbmap  # noqa: E402
+import usbmap_ioreg  # noqa: E402
+
+APPLE_PLATFORM_PROPS = ("/System/Library/Extensions/IOUSBHostFamily.kext/Contents/PlugIns/"
+                        "AppleUSBHostPlatformProperties.kext/Contents/Info.plist")
+
+
+def ctrl(data, name):
+    return next(c for c in data["controllers"] if c["name"] == name)
+
+
+class MapTests(unittest.TestCase):
+    def setUp(self):
+        self.data = usbmap.load()
+
+    def test_full_check_passes(self):
+        self.assertEqual(usbmap.run_check(), [])
+
+    def test_generated_plist_is_in_sync(self):
+        self.assertEqual(usbmap.read_bytes(usbmap.PLIST), usbmap.render(self.data))
+
+    def test_one_personality_per_controller(self):
+        pers = usbmap.personalities(self.data)
+        self.assertEqual(sorted(p["IONameMatch"] for p in pers.values()), ["XH00", "XHC0", "XHC1", "XHC2"])
+
+    def test_same_shape_as_apples_own_personalities(self):
+        """Keys and classes equal those of Apple's iMac20,1-XHC1 personality (no `model` filter)."""
+        if not os.path.exists(APPLE_PLATFORM_PROPS):
+            self.skipTest("Apple's AppleUSBHostPlatformProperties not on this host")
+        apple = plistlib.loads(usbmap.read_bytes(APPLE_PLATFORM_PROPS))["IOKitPersonalities_x86_64"]["iMac20,1-XHC1"]
+        ours = next(iter(usbmap.personalities(self.data).values()))
+        for key in ("CFBundleIdentifier", "IOClass", "IOProviderClass"):
+            self.assertEqual(ours[key], apple[key])
+        self.assertEqual(set(ours["IOProviderMergeProperties"]), set(apple["IOProviderMergeProperties"]))
+        entry = next(iter(ours["IOProviderMergeProperties"]["ports"].values()))
+        self.assertLessEqual(set(entry), {"usb-port-number", "UsbConnector", "kUSBCompanionIndex"})
+
+    def test_port_numbers_are_4_byte_le_data(self):
+        for pers in usbmap.personalities(self.data).values():
+            for e in pers["IOProviderMergeProperties"]["ports"].values():
+                self.assertIsInstance(e["usb-port-number"], bytes)
+                self.assertEqual(len(e["usb-port-number"]), 4)
+                self.assertGreater(int.from_bytes(e["usb-port-number"], "little"), 0)
+
+    def test_limit_of_15_ports_is_enforced(self):
+        d = copy.deepcopy(self.data)
+        x = ctrl(d, "XH00")
+        x["port_count"] = 40
+        x["ports"] = [{"number": n, "name": "P%02d" % n, "connector": 255, "speed": "hs", "role": "x", "companion": None}
+                      for n in range(1, 17)]
+        self.assertTrue(any("exceed Apple's limit" in e for e in usbmap.check_data(d)))
+
+    def test_duplicate_numbers_and_low_port_count_are_caught(self):
+        d = copy.deepcopy(self.data)
+        x = ctrl(d, "XHC0")
+        x["ports"][1]["number"] = x["ports"][0]["number"]
+        x["port_count"] = 1
+        errs = usbmap.check_data(d)
+        self.assertTrue(any("duplicate usb-port-number" in e for e in errs))
+        self.assertTrue(any("below the highest port" in e for e in errs))
+
+    def test_unknown_connector_is_caught(self):
+        d = copy.deepcopy(self.data)
+        ctrl(d, "XHC2")["ports"][0]["connector"] = 7
+        self.assertTrue(any("unknown UsbConnector" in e for e in usbmap.check_data(d)))
+
+    def test_every_usb3_port_has_a_usb2_companion_and_back(self):
+        for c in self.data["controllers"]:
+            by = {p["number"]: p for p in c["ports"]}
+            for p in c["ports"]:
+                if p["speed"] == "ss":
+                    self.assertIn(p["companion"], by, "%s %s" % (c["name"], p["name"]))
+                    self.assertEqual(by[p["companion"]]["companion"], p["number"])
+                    self.assertEqual(by[p["companion"]]["speed"], "hs")
+
+    def test_connector_is_shared_by_both_halves_of_a_connector(self):
+        for c in self.data["controllers"]:
+            by = {p["number"]: p for p in c["ports"]}
+            for p in c["ports"]:
+                if p["companion"] is not None:
+                    self.assertEqual(p["connector"], by[p["companion"]]["connector"])
+
+    def test_internal_ports_have_no_companion(self):
+        for c in self.data["controllers"]:
+            for p in c["ports"]:
+                if p["connector"] == 255:
+                    self.assertIsNone(p["companion"])
+
+
+class CompanionModelTests(unittest.TestCase):
+    """Apple's positional pairing (AppleUSBXHCI::getCompanionPortGated)."""
+
+    def test_cpu_controllers_pair_by_position_without_any_hint(self):
+        c = {"port_count": 4, "protocols": [[2, 1, 2], [3, 3, 2]],
+             "ports": [{"number": n} for n in (1, 2, 3, 4)]}
+        self.assertEqual(usbmap.predict_companions(c), {1: 3, 3: 1, 2: 4, 4: 2})
+
+    def test_chipset_layout_pairs_wrongly_without_a_hint(self):
+        """USB3 caps {1},{2-5} ahead of USB2 {6-17}: the old map's live result."""
+        c = {"port_count": 17, "protocols": [[3, 1, 1], [3, 2, 4], [2, 6, 12]],
+             "ports": [{"number": n} for n in (1, 5, 6, 10, 11, 15, 16, 17)]}
+        pred = usbmap.predict_companions(c)
+        self.assertEqual(pred[6], 10)
+        self.assertEqual(pred[10], 6)
+        self.assertEqual(pred[11], 15)
+        self.assertNotIn(1, pred)
+
+    def test_index_override_pairs_correctly(self):
+        c = {"port_count": 17, "protocols": [[3, 1, 1], [3, 2, 4], [2, 6, 12]],
+             "ports": [{"number": 1}, {"number": 5}, {"number": 6, "companion_index": 0},
+                       {"number": 10, "companion_index": 4}]}
+        pred = usbmap.predict_companions(c)
+        self.assertEqual((pred[6], pred[1], pred[10], pred[5]), (1, 6, 5, 10))
+
+
+class IoregParserTests(unittest.TestCase):
+    def test_live_fixture_matches_parser_shape(self):
+        snap = usbmap.load(usbmap.FIX_IOREG)
+        names = [c["name"] for c in snap["controllers"]]
+        self.assertEqual(names, ["XH00", "XHC0", "XHC1", "XHC2"])
+        self.assertEqual(sum(len(c["ports"]) for c in snap["controllers"]), 17)
+
+    def test_parser_reads_a_minimal_tree(self):
+        text = "\n".join([
+            "+-o XH00@01000000  <class AppleUSBXHCIPCI, id 0x1, registered>",
+            "  | {",
+            '  |   "port-count" = <11000000>',
+            "  | }",
+            "  +-o SS01@01100000  <class AppleUSB30XHCIPort, id 0x2, registered>",
+            "  |   {",
+            '  |     "usb-port-number" = <01000000>',
+            '  |     "UsbConnector" = 10',
+            '  |     "UsbProtocol (3.x)" = Yes',
+            '  |     "locationID" = 17825792',
+            "  |   }",
+        ])
+        c = usbmap_ioreg.parse_ioreg(text)[0]
+        self.assertEqual(c["port-count"], 17)
+        self.assertEqual(c["ports"][0]["number"], 1)
+        self.assertEqual(c["ports"][0]["connector"], 10)
+        self.assertEqual(c["ports"][0]["protocols"], ["3.x"])
+
+
+class PrivacyTests(unittest.TestCase):
+    def test_no_identity_in_fixtures(self):
+        for path in (usbmap.FIX_IOREG, usbmap.FIX_UTB, usbmap.DATA, usbmap.PLIST):
+            text = usbmap.read_bytes(path).decode("utf-8", "replace")
+            self.assertNotIn("/Users/", text)
+            self.assertNotIn("serial", text.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

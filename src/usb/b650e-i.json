@@ -1,0 +1,238 @@
+{
+ "schema": 1,
+ "id": "B650E-I",
+ "version": "0.1.0",
+ "board": "ASUS ROG STRIX B650E-I",
+ "bios": "4005",
+ "macos": "25G241",
+ "controllers": [
+  {
+   "name": "XH00",
+   "pci": "1022:43f7",
+   "acpi": "_SB.PCI0.GPP7.UP00.DP60.XH00",
+   "port_count": 17,
+   "protocols": [
+    [
+     3,
+     1,
+     1
+    ],
+    [
+     3,
+     2,
+     4
+    ],
+    [
+     2,
+     6,
+     12
+    ]
+   ],
+   "protocols_verified": false,
+   "ports": [
+    {
+     "number": 1,
+     "name": "SS01",
+     "connector": 10,
+     "speed": "ss",
+     "role": "rear USB-C 20 Gbps, USB 3 half",
+     "companion": 6,
+     "companion_index": 5
+    },
+    {
+     "number": 5,
+     "name": "SS05",
+     "connector": 3,
+     "speed": "ss",
+     "role": "rear USB-A 10 Gbps, USB 3 half",
+     "companion": 10,
+     "companion_index": 9
+    },
+    {
+     "number": 6,
+     "name": "HS01",
+     "connector": 10,
+     "speed": "hs",
+     "role": "rear USB-C 20 Gbps, USB 2 half",
+     "companion": 1,
+     "companion_index": 0
+    },
+    {
+     "number": 10,
+     "name": "HS05",
+     "connector": 3,
+     "speed": "hs",
+     "role": "rear USB-A 10 Gbps, USB 2 half",
+     "companion": 5,
+     "companion_index": 4
+    },
+    {
+     "number": 11,
+     "name": "HS06",
+     "connector": 255,
+     "speed": "hs",
+     "role": "internal: ASUS USB audio (ALC4080 class)",
+     "companion": null,
+     "companion_index": 99
+    },
+    {
+     "number": 15,
+     "name": "HS10",
+     "connector": 0,
+     "speed": "hs",
+     "role": "rear USB-A, USB 2 only",
+     "companion": null,
+     "companion_index": 99
+    },
+    {
+     "number": 16,
+     "name": "HS11",
+     "connector": 255,
+     "speed": "hs",
+     "role": "internal: MediaTek MT7922 Bluetooth",
+     "companion": null,
+     "companion_index": 99
+    },
+    {
+     "number": 17,
+     "name": "HS12",
+     "connector": 255,
+     "speed": "hs",
+     "role": "internal: nothing seen on it under Linux; kept so no device is lost",
+     "companion": null,
+     "companion_index": 99
+    }
+   ]
+  },
+  {
+   "name": "XHC0",
+   "pci": "1022:15b6",
+   "acpi": "_SB.PCI0.GP17.XHC0",
+   "port_count": 4,
+   "protocols": [
+    [
+     2,
+     1,
+     2
+    ],
+    [
+     3,
+     3,
+     2
+    ]
+   ],
+   "protocols_verified": true,
+   "ports": [
+    {
+     "number": 1,
+     "name": "HS01",
+     "connector": 9,
+     "speed": "hs",
+     "role": "rear USB-C 10 Gbps with DisplayPort, USB 2 half",
+     "companion": 3
+    },
+    {
+     "number": 2,
+     "name": "HS02",
+     "connector": 3,
+     "speed": "hs",
+     "role": "rear USB-A 10 Gbps, USB 2 half",
+     "companion": 4
+    },
+    {
+     "number": 3,
+     "name": "SS01",
+     "connector": 9,
+     "speed": "ss",
+     "role": "rear USB-C 10 Gbps with DisplayPort, USB 3 half",
+     "companion": 1
+    },
+    {
+     "number": 4,
+     "name": "SS02",
+     "connector": 3,
+     "speed": "ss",
+     "role": "rear USB-A 10 Gbps, USB 3 half",
+     "companion": 2
+    }
+   ]
+  },
+  {
+   "name": "XHC1",
+   "pci": "1022:15b7",
+   "acpi": "_SB.PCI0.GP17.XHC1",
+   "port_count": 4,
+   "protocols": [
+    [
+     2,
+     1,
+     2
+    ],
+    [
+     3,
+     3,
+     2
+    ]
+   ],
+   "protocols_verified": true,
+   "ports": [
+    {
+     "number": 1,
+     "name": "HS01",
+     "connector": 3,
+     "speed": "hs",
+     "role": "rear USB-A 10 Gbps, USB 2 half",
+     "companion": 3
+    },
+    {
+     "number": 2,
+     "name": "HS02",
+     "connector": 3,
+     "speed": "hs",
+     "role": "rear USB-A 10 Gbps, USB 2 half",
+     "companion": 4
+    },
+    {
+     "number": 3,
+     "name": "SS01",
+     "connector": 3,
+     "speed": "ss",
+     "role": "rear USB-A 10 Gbps, USB 3 half",
+     "companion": 1
+    },
+    {
+     "number": 4,
+     "name": "SS02",
+     "connector": 3,
+     "speed": "ss",
+     "role": "rear USB-A 10 Gbps, USB 3 half",
+     "companion": 2
+    }
+   ]
+  },
+  {
+   "name": "XHC2",
+   "pci": "1022:15b8",
+   "acpi": "_SB.PCI0.GP19.XHC2",
+   "port_count": 1,
+   "protocols": [
+    [
+     2,
+     1,
+     1
+    ]
+   ],
+   "protocols_verified": true,
+   "ports": [
+    {
+     "number": 1,
+     "name": "HS01",
+     "connector": 0,
+     "speed": "hs",
+     "role": "rear USB-A, USB 2 only",
+     "companion": null
+    }
+   ]
+  }
+ ]
+}

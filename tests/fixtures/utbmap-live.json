@@ -1,0 +1,42 @@
+{
+ "controllers": {
+  "XH00": {
+   "port-count": 17,
+   "ports": {
+    "1": 10,
+    "10": 3,
+    "11": 255,
+    "15": 0,
+    "16": 255,
+    "17": 255,
+    "5": 3,
+    "6": 10
+   }
+  },
+  "XHC0": {
+   "port-count": 4,
+   "ports": {
+    "1": 9,
+    "2": 3,
+    "3": 9,
+    "4": 3
+   }
+  },
+  "XHC1": {
+   "port-count": 4,
+   "ports": {
+    "1": 3,
+    "2": 3,
+    "3": 3,
+    "4": 3
+   }
+  },
+  "XHC2": {
+   "port-count": 1,
+   "ports": {
+    "1": 0
+   }
+  }
+ },
+ "source": "UTBMap.kext (USBToolBox 1.2.0 format) from Ryzentosh-EFI, tree of 2026-12-01; facts only (port numbers, UsbConnector, port-count)"
+}
