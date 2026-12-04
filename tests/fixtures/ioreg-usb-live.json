@@ -1,0 +1,248 @@
+{
+ "captured": "2026-12-04",
+ "controllers": [
+  {
+   "name": "XH00",
+   "port-count": 17,
+   "ports": [
+    {
+     "class": "AppleUSB30XHCIPort",
+     "companion": null,
+     "connector": 10,
+     "location": 1,
+     "locationID": 17825792,
+     "name": "SS01",
+     "number": 1,
+     "protocols": [
+      "3.x"
+     ]
+    },
+    {
+     "class": "AppleUSB30XHCIPort",
+     "companion": null,
+     "connector": 3,
+     "location": 2,
+     "locationID": 18874368,
+     "name": "SS02",
+     "number": 5,
+     "protocols": [
+      "3.x"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 10,
+     "connector": 10,
+     "location": 3,
+     "locationID": 19922944,
+     "name": "HS01",
+     "number": 6,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 6,
+     "connector": 3,
+     "location": 4,
+     "locationID": 20971520,
+     "name": "HS02",
+     "number": 10,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 15,
+     "connector": 255,
+     "location": 5,
+     "locationID": 22020096,
+     "name": "HS04",
+     "number": 11,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 11,
+     "connector": 0,
+     "location": 6,
+     "locationID": 23068672,
+     "name": "HS03",
+     "number": 15,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": null,
+     "connector": 255,
+     "location": 7,
+     "locationID": 24117248,
+     "name": "HS05",
+     "number": 16,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": null,
+     "connector": 255,
+     "location": 8,
+     "locationID": 25165824,
+     "name": "HS06",
+     "number": 17,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "XHC0",
+   "port-count": 4,
+   "ports": [
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 3,
+     "connector": 9,
+     "location": 1,
+     "locationID": 1611661312,
+     "name": "HS01",
+     "number": 1,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 4,
+     "connector": 3,
+     "location": 2,
+     "locationID": 1612709888,
+     "name": "HS02",
+     "number": 2,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB30XHCIPort",
+     "companion": 1,
+     "connector": 9,
+     "location": 3,
+     "locationID": 1613758464,
+     "name": "SS01",
+     "number": 3,
+     "protocols": [
+      "3.x"
+     ]
+    },
+    {
+     "class": "AppleUSB30XHCIPort",
+     "companion": 2,
+     "connector": 3,
+     "location": 4,
+     "locationID": 1614807040,
+     "name": "SS02",
+     "number": 4,
+     "protocols": [
+      "3.x"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "XHC1",
+   "port-count": 4,
+   "ports": [
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 3,
+     "connector": 3,
+     "location": 1,
+     "locationID": 2148532224,
+     "name": "HS01",
+     "number": 1,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": 4,
+     "connector": 3,
+     "location": 2,
+     "locationID": 2149580800,
+     "name": "HS02",
+     "number": 2,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    },
+    {
+     "class": "AppleUSB30XHCIPort",
+     "companion": 1,
+     "connector": 3,
+     "location": 3,
+     "locationID": 2150629376,
+     "name": "SS01",
+     "number": 3,
+     "protocols": [
+      "3.x"
+     ]
+    },
+    {
+     "class": "AppleUSB30XHCIPort",
+     "companion": 2,
+     "connector": 3,
+     "location": 4,
+     "locationID": 2151677952,
+     "name": "SS02",
+     "number": 4,
+     "protocols": [
+      "3.x"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "XHC2",
+   "port-count": 1,
+   "ports": [
+    {
+     "class": "AppleUSB20XHCIPort",
+     "companion": null,
+     "connector": 0,
+     "location": 1,
+     "locationID": 1048576,
+     "name": "HS01",
+     "number": 1,
+     "protocols": [
+      "1.x",
+      "2.0"
+     ]
+    }
+   ]
+  }
+ ],
+ "hw_model": "MacPro7,1",
+ "license": "SPDX-License-Identifier: BSD-3-Clause",
+ "macos": "25G241",
+ "note": "read-only ioreg -rc AppleUSBXHCIPCI -l, with USBToolBox 1.2.0 + UTBMap loaded; facts only"
+}
