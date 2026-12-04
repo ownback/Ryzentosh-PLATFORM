@@ -85,8 +85,8 @@ caps (port 1; ports 2-5) before the USB2 cap (ports 6-17). The scan keeps o3 = 2
 HS01 (a USB2 port, so HS02 and, by back-link, HS01 get 1.x/2.0 companions = each other), HS04(11)→port 7 (none), HS03(15)→port 11 = HS04, HS05/HS06→12/13 (none),
 SS01(1) is outside [2,5] (no lookup), SS02(5)→port 9 (none). On the Ryzen CPU xHCIs (USB2 cap 1-2, USB3 cap 3-4) the rule gives HS0k↔SS0k. [V live]
 
-Description that pairs right: put `kUSBCompanionIndex` (integer) on the USB2 entry = SS port number − 1 (HS01: 0, HS02: 4); optionally the reverse on SS entries
-inside the recorded USB3 range (SS02: 9); back-links cover the rest. A USB2-only connector whose position lands on another created port (HS03) needs an index that
+Description that pairs right: put `kUSBCompanionIndex` (integer) on the USB2 entry = SS port number − 1 (HS01: 0, HS02: 4); USB3 ports never ask (Follow-up D),
+the back-link covers them. A USB2-only connector whose position lands on another created port (HS03) needs an index that
 yields no port (e.g. ≥ port-count). Alternative: `UsbCompanionSS`/`UsbCompanionHS` dictionaries (cross-controller form; success path [I]).
 
 ## 5. Validation
@@ -98,5 +98,68 @@ yields no port (e.g. ≥ port-count). Alternative: `UsbCompanionSS`/`UsbCompanio
 
 ## Open
 - Exact protocol-capability layout of the chipset xHCI (read PCI MMIO or enable AppleUSBXHCI debug logging to see "port %d USB 3.%x").
-- Why XHC0 HS01 (UsbConnector 9) is an AppleUSB20XHCIPort, not TypeCPort: implies `getAcpiPort(1)` found no ACPI child with `_ADR` 1 and `_UPC` (not checked).
+- Why XHC0 HS01 (UsbConnector 9) is an AppleUSB20XHCIPort, not TypeCPort: answered in Follow-up B (ACPI children removed, and the class also needs `MODU`).
 - Success path of the `UsbCompanionXX` matching wait (Ghidra removed blocks around `waitForMatchingService`).
+
+## Follow-up (2026-12-04): firmware RHUB/PRTn kept, codeless AppleUSBHostMergeProperties personality
+
+Extra target: AppleUSBHostMergeProperties (KDK, thin x86_64) sha256 12e55527…0783fe, UUID A67144BE-4CEB-3509-83D1-11DD39A31969.
+Live: every IOACPIPlatformDevice in the ACPI plane (95 nodes, registered or not) carries `device-properties` = {`acpi-device` = itself, `acpi-path`, plus _DSM keys
+where present}; set outside these binaries. [V live] The xHCI ACPI children are currently absent ("ACPI removed by USBToolBox"). [V live]
+
+### A. Route 1 (`ports` present) when `getAcpiPort(n)` also finds PRTn
+- The walk descends into RHUB: `IORegistryIterator::iterateOver(acpiCtl, gIOACPIPlane, kIORegistryIterateRecursively)` @0x5624; first node in depth-first order with
+  `strtoul(location,16) == n` and `_UPC` present wins. RHUB (_ADR 0) never matches; PRTn (_ADR n, _UPC) does. [V code; I that firmware PRTn nubs have location = _ADR hex,
+  as all live _ADR nodes do] Edge: a deeper node (child of a PRT) with _ADR == n and _UPC would be found before a later RHUB.PRTn. [I]
+- `acpiCtl` = `IORegistryEntry::fromPath(provider "acpi-path")` @0x4008, stored at +0xf68; the controller is also `setName(acpiCtl->getName())` and gets `name` data @0x404c-0x4079. [V]
+- Port set unchanged: in route 1 the table is always the `ports` entry; `_UPC` is only checked for presence (connectable/type are never read), so the entry's
+  `UsbConnector` wins and no port is rejected. [V 0x5d2c; createPortPropertyTable is not called]
+- Added when PRTn is found [V 0x5df0-0x66a5]:
+  1. Only if PRTn has an OSDictionary `device-properties` (live nubs do): copy `UsbCPortNumber`, `UsbPowerSource`, `kUSBWakePortCurrentLimit`, `kUSBSleepPortCurrentLimit`,
+     `kUSBCompanionIndex` **only for keys absent from the entry**; evaluate ACPI objects `LS/FS/HS/SS/SSP` (else `_LS/_FS/_HS/_SS/_SSP`) on PRTn, each package of
+     {controller name, port number} pairs → `UsbCompanionXX` dictionary; set `device-properties` (shallow copy: `acpi-device` = PRTn object, `acpi-path`) on the port.
+     No `device-properties` → this whole step is skipped (jump 0x5e23 → 0x6194).
+  2. Card-reader setup only if the entry has `kUSBHostPortPropertyCardReader` = true (SPWR/SRST on the controller node, U3SD+SRST on PRTn).
+  3. Entry `UsbConnector` (OSNumber) == 9 (0x6368): `kUSBHostPortExternalDevicePowerController` = controller ACPI node, always; Type-C class only if the controller node has `MODU` (see B).
+  4. `TMG` on PRTn → `port-timing` = package element 0. `AppleUSBHostPort::start` uses it only if OSData ≥ 0x1c bytes (copies 28 bytes of port timings, 0x19436-0x194ac).
+- Consumers: `device-properties`/`acpi-device` are read only by the Type-C classes; `kUSBHostPortExternalDevicePowerController` only by Type-C and card-reader ports;
+  `UsbPowerSource` by `AppleUSBHostPort::start` (0x18fbc, bus-current pool). For a plain port these keys are inert. [V string-ref enumeration over the 3 binaries]
+- Hang/break risk: `createPort` has no waits; missing ACPI objects only fail validate/evaluate. [V; I for ACPI eval latency] The one wait is the `UsbCompanionXX` path in
+  `getCompanionPort` (30 s deadline, 0x2216c), reached only if PRTn defines `LS/FS/HS/SS/SSP` objects (Apple-specific, not standard ACPI). [V code; I firmware content]
+
+### B. Type-C class
+- Class: `AppleUSB20XHCITypeCPort` / `AppleUSB30XHCITypeCPort` (AppleUSBXHCI 0x802 / 0x25ca8). Chosen iff ACPI port device found **and** entry `UsbConnector` == 9
+  **and** `validateObject(acpiCtl, "MODU")` succeeds (flag -0x50 set @0x6522, tested @0x6a28 / 0x6ad1). Otherwise plain `AppleUSB20XHCIPort` / `AppleUSB30XHCIPort`. [V]
+- `AppleUSB20XHCITypeCPort::start` @0x888: base start; boot-arg `usb-no-rtpc`; port `device-properties` → `acpi-device` → `evaluateInteger("GPOC")` → over-current
+  interrupt source. Missing dictionary, device or GPOC → returns true (no OC interrupt). Fails only if the event source cannot be created. [V]
+- `portsCreatedMessage` @0xb66: takes `kUSBHostPortExternalDevicePowerController` (from the 3.x companion or itself); if it has `RTPC` (and not `usb-no-rtpc`),
+  registers general interest for cable notifications; failure only logs. `cableChangeOccurred` evaluates `MODU`. No use of `UsbCPortNumber`, `_DSM`, or a Type-C
+  port controller in these classes. [V 0xb66; 30-variant has the same string refs at 0x25d93/0x25dc4/0x26040/0x26405]
+- So a CPU-xHCI port with UsbConnector 9 becomes Type-C class only if XHC0/XHC1 define `MODU` (an Apple method); without it, the port stays a plain port and only gains the
+  inert `kUSBHostPortExternalDevicePowerController`. Whether this firmware has MODU/RTPC/GPOC/TMG was not read (ACPI tables are not exposed in the registry here). [V code; open firmware]
+
+### C. Visibility of PRT nodes to the walk
+- `getAcpiPort` checks only `safeMetaCast<IOACPIPlatformDevice>`, location and `_UPC`; no registered/matched state, no `_STA`, no `isInactive`. `fromPath` and the
+  registry iterator see unregistered entries. [V 0x5624, 0x4008] Live: unregistered ACPI nodes (e.g. under PCI0) are in the plane with `device-properties`. [V live]
+- Whether AppleACPIPlatform creates nubs for devices whose `_STA` is 0 is outside these binaries. [open]
+
+### D. `kUSBCompanionIndex`
+- Source on route 1: the `ports` entry key, copied with the entry (deep copy) into the port's property table; ACPI `device-properties` supplies it only if the entry lacks it. [V 0x5712, 0x5e29 pattern]
+- Read by `getCompanionPortGated` from the asking port: `port->getProperty("kUSBCompanionIndex")` → OSNumber → `unsigned32BitValue` (0x8df2 / 0x8ed2); any other type → default. [V]
+- Bound: `cmpl maxPorts, idx; jae none` (unsigned, 0x8f18 / 0x9043); maxPorts = `port-count`. idx is the 0-based array slot, so companion = port number idx+1.
+  "No companion" = any idx ≥ port-count (e.g. the port-count value, or 0xFFFFFFFF); an idx whose slot holds no created port also yields none (kIOReturnNotFound). [V]
+- Who asks: only USB2 ports. `AppleUSBHostPort::setPowerStateGated` (0x1d04b: speed 3 if `UsbProtocol (2.0)`, else speed 2 if `UsbProtocol (1.x)`, no wait) and
+  `AppleUSB20XHCIPort::portsCreatedMessage` (0x24ef3: speed 3, wait). USB3 ports never ask a lower speed (`AppleUSB30XHCITypeCPort` asks speed 3 = its own protocol,
+  which resolves locally). The USB3 side is linked by `registerCompanionPort`'s back-link. So the key is needed on USB2 entries only; on SS entries it is unused. [V]
+- Without the key the default position rule runs unchanged (idx = (o3-1)+k, 0x8f10). The key is read only when the asking port lies inside the recorded USB2 range. [V]
+
+### E. Matching of the merge personality
+- `model`/`board-id` are **required filters**: `AppleUSBHostController::matchPropertyTable` @0x108ac returns false unless the personality has `model` (OSString equal to
+  `PEGetModelName()`), or `board-id` (OSString compared with `board-id` found from the controller up the **IOService** plane), or both Thunderbolt tunnel IDs (0x10a5a: none
+  present → 0). Live: model = "MacPro7,1"; `board-id` exists only in IODeviceTree, not in the IOService plane, so a `board-id` key would not match here; use `model`. [V code + live]
+- `IONameMatch` is compared by `IORegistryEntry::compareName` (no override, vtable 0x3a0) with the registry name, which `AppleUSBXHCIPCI::start` sets to the ACPI node name
+  (XHC0, XHC1, XH00). [V setName @0x404c; I xnu compareName semantics]
+- `AppleUSBHostMergeProperties::probe` @0x6dc merges `IOProviderParentMergeProperties` into the provider's parent and `IOProviderMergeProperties` into the provider, then returns
+  NULL (never attaches). `MergeDictionaryIntoProvider` @0x7a8: an existing OSDictionary property (e.g. `ports`) is merged key by key, other values are replaced. [V]
+- Ports are created from a block in `AppleUSBHostController::powerStateDidChangeTo` (tail call to createPorts @0x11569), not in start; that the merge always lands first is
+  not proven here (Apple's iMac20,1 personality relies on it). [V call site; open ordering]

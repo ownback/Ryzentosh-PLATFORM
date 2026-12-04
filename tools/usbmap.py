@@ -52,22 +52,27 @@ def u32(n):
 
 
 def personalities(data):
-    """IOKitPersonalities dict for every controller in the data file."""
+    """IOKitPersonalities dict: one per (model, controller).
+
+    Apple's AppleUSBHostController::matchPropertyTable (25G241 @0x108ac) refuses a merge personality
+    unless it carries `model` equal to the platform model name (or a matching `board-id`)."""
     out = {}
-    for c in data["controllers"]:
-        ports = {}
-        for p in c["ports"]:
-            entry = {"usb-port-number": u32(p["number"]), "UsbConnector": p["connector"]}
-            if "companion_index" in p:
-                entry["kUSBCompanionIndex"] = p["companion_index"]
-            ports[p["name"]] = entry
-        out["%s-%s" % (data["id"], c["name"])] = {
-            "CFBundleIdentifier": MERGE_ID,
-            "IOClass": "AppleUSBHostMergeProperties",
-            "IONameMatch": c["name"],
-            "IOProviderClass": "AppleUSBXHCIPCI",
-            "IOProviderMergeProperties": {"port-count": u32(c["port_count"]), "ports": ports},
-        }
+    for model in data["models"]:
+        for c in data["controllers"]:
+            ports = {}
+            for p in c["ports"]:
+                entry = {"usb-port-number": u32(p["number"]), "UsbConnector": p["connector"]}
+                if "companion_index" in p:
+                    entry["kUSBCompanionIndex"] = p["companion_index"]
+                ports[p["name"]] = entry
+            out["%s-%s" % (model, c["name"])] = {
+                "CFBundleIdentifier": MERGE_ID,
+                "IOClass": "AppleUSBHostMergeProperties",
+                "IONameMatch": c["name"],
+                "IOProviderClass": "AppleUSBXHCIPCI",
+                "IOProviderMergeProperties": {"port-count": u32(c["port_count"]), "ports": ports},
+                "model": model,
+            }
     return out
 
 
@@ -99,7 +104,7 @@ def predict_companions(ctrl):
     ctrl["protocols"] lists the xHCI Supported Protocol capabilities in order as
     [major, first_port, count]. The scan stops once it has seen a USB 2 and a USB 3
     capability, so with several USB 3 capabilities ahead of the USB 2 one the last
-    USB 3 capability is the one used. A kUSBCompanionIndex on the port (0-based port index)
+    USB 3 capability is the one used. A kUSBCompanionIndex on a USB 2 port (0-based port index)
     replaces the positional result; an index at or beyond port-count finds no port.
     Back-links from registerCompanionPort are added the way Apple's code adds them.
     """
@@ -123,14 +128,12 @@ def predict_companions(ctrl):
             result.setdefault(n, set()).add(port)
 
     for p in ctrl["ports"]:
+        # only USB 2 ports ask (AppleUSBHostPort::setPowerStateGated, AppleUSB20XHCIPort::portsCreatedMessage);
+        # USB 3 ports are linked by registerCompanionPort's back-link
         n = p["number"]
-        is2 = o2 <= n < o2 + c2
-        is3 = o3 <= n < o3 + c3
-        override = p.get("companion_index")
-        if is2:
+        if o2 <= n < o2 + c2:
+            override = p.get("companion_index")
             link(n, override if override is not None else (o3 - 1) + (n - o2))
-        elif is3 and (override is not None or True):
-            link(n, override if override is not None else (o2 - 1) + (n - o3))
     return {n: (sorted(v)[0] if len(v) == 1 else (sorted(v) or None)) for n, v in result.items()}
 
 
@@ -158,6 +161,11 @@ def check_data(data):
             seen_names.add(key)
             if "companion_index" in p and p["companion_index"] < 0:
                 errs.append("%s %s: companion_index must be >= 0" % (c["name"], p["name"]))
+            if "companion_index" in p and p["speed"] != "hs":
+                errs.append("%s %s: only USB 2 ports ask for a companion; companion_index is unused on a USB 3 port"
+                            % (c["name"], p["name"]))
+    if not data.get("models"):
+        errs.append("data: no models (Apple's matching needs a model filter)")
     return errs
 
 

@@ -24,7 +24,14 @@ Describe the ports as **codeless personalities of class `AppleUSBHostMergeProper
 `AppleUSBHostPlatformProperties` uses, inside `RyzentoshPlatform.kext`. USBToolBox.kext and UTBMap.kext leave the EFI.
 
 - Per entry only what Apple's personalities carry: `usb-port-number` (4-byte data) and `UsbConnector`. Plus `kUSBCompanionIndex` (the key Apple reads for the
-  companion, RE §4) on exactly the ports where Apple's positional rule would pair wrongly (all of the chipset controller).
+  companion, RE §4 and follow-up D) on the **USB 2 entries** of the chipset controller, where Apple's positional rule pairs wrongly: the real partner's index, or an
+  index at or beyond `port-count` for USB 2-only and internal ports (so they do not pair with a neighbouring USB 2 port). USB 3 entries never need it (USB 3 ports do not ask;
+  the USB 2 side links them back).
+- Each personality carries **`model`** (follow-up E): `AppleUSBHostController::matchPropertyTable` rejects a merge personality without `model` equal to the platform model name
+  (or a `board-id` found in the IOService plane, which does not exist here). One personality per (model, controller), named `<model>-<controller>` like Apple's. The model list
+  is data (`models` in `b650e-i.json`; today `MacPro7,1`). **A SMBIOS model change (ADR-0003 / RB-0003c) needs a matching `models` entry in the same PR.** A model for which Apple already ships
+  an x86 personality (`iMac20,1`, `iMac20,2`, `iMacPro1,1`: they name `XHC1`, which is one of our CPU controllers) would merge Apple's ports into ours key by key: avoid those models
+  or revisit this ADR.
 - No `port`, `usb-port-type`, `#comment` (USBToolBox-isms; RE §2: ignored or overwritten by Apple's code).
 - Port names follow Apple's convention (`HSnn`/`SSnn` by position in the protocol's port range). They are cosmetic: matching uses `usb-port-number` only.
 - The map is data (`src/usb/b650e-i.json`); the plist is generated; a checker proves the generated map equals the live UTBMap and the live IORegistry
@@ -35,8 +42,8 @@ Describe the ports as **codeless personalities of class `AppleUSBHostMergeProper
 `UsbConnector` is the ACPI `_UPC` type Apple's code reads: 0 Type A (USB 2), 3 USB 3 Type A, 8/9/10 Type C, 255 internal. Both halves of one connector carry the
 same value (as on Apple's iMac personalities). Apple special-cases only 9 (Type-C port class when an ACPI port device exists), 255 and 2; the map uses 10 for the two
 USB-C ports without a Type-C controller, as the firmware does, so no Type-C class is requested.
-Internal devices (USB audio, MediaTek Bluetooth) are 255. Unwired ports are not listed (Apple powers them off); the 7 rear/internal ports the old map already left out stay out
-(front-panel headers, AURA controller): 8 mapped + 9 left out would exceed the 15-port limit, so adding the headers later needs a choice, not just entries.
+Internal devices (USB audio, MediaTek Bluetooth) are 255. Unwired ports are not listed (Apple powers them off). The chipset controller has 17 ports and 8 are mapped; the old map left out the front-panel header ports and the
+AURA controller (the case has no front panel). Adding every header would be 8 + 9 = 17 > 15, so using a header later needs a choice, not just entries.
 
 ## Options considered
 
@@ -59,8 +66,11 @@ Internal devices (USB audio, MediaTek Bluetooth) are 255. Unwired ports are not 
 
 ## Risks and open points
 
-- **Firmware ACPI children stay.** Without USBToolBox the `RHUB/PRT<n>` devices remain in the ACPI plane. See RE follow-up for what Apple's code does with a matching ACPI device when a `ports`
-  table is present (extras are added, and `UsbConnector` 9 selects the Type-C class): [pending, filled from the follow-up].
+- **Firmware ACPI children stay.** Without USBToolBox the `RHUB/PRT<n>` devices remain in the ACPI plane. Follow-up A-C: Apple's `getAcpiPort` finds `PRT<n>` (the walk descends into RHUB), but with a
+  `ports` table the entry always wins (connectable and type are never read, no port is rejected), the extra keys are inert for plain ports, and `UsbConnector` 9 selects the Type-C class only if the
+  controller node defines `MODU`. The firmware's DSDT/SSDTs define none of `MODU`, `RTPC`, `GPOC`, `TMG`, `SPWR`, `SRST` (strings checked in the BIOS 4005 dump), so every port is a plain port. [V code, V dump]
+  Unproven: whether a `_STA` = 0 device gets a node at all (irrelevant to the result), and that the merge always lands before `createPorts` (Apple's iMac personalities depend on the same order; the device test settles it).
+- Companion pairing on the chipset controller relies on `kUSBCompanionIndex` being honoured as RE reads it (follow-up D). The device test (`verify-live`) checks every companion.
 - The chipset controller's protocol-capability layout (USB 3 ports 1-5, USB 2 ports 6-17, two USB 3 capabilities) is **inferred** from the live nodes and Apple's code; it reproduces
   all eight live companion links (checker, `model` section). The device test settles it.
 - Matching is by the controller's ACPI name. A BIOS update that renames the nodes needs a recheck (same as today).

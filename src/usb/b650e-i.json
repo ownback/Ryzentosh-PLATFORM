@@ -36,8 +36,7 @@
      "connector": 10,
      "speed": "ss",
      "role": "rear USB-C 20 Gbps, USB 3 half",
-     "companion": 6,
-     "companion_index": 5
+     "companion": 6
     },
     {
      "number": 5,
@@ -45,8 +44,7 @@
      "connector": 3,
      "speed": "ss",
      "role": "rear USB-A 10 Gbps, USB 3 half",
-     "companion": 10,
-     "companion_index": 9
+     "companion": 10
     },
     {
      "number": 6,
@@ -73,7 +71,7 @@
      "speed": "hs",
      "role": "internal: ASUS USB audio (ALC4080 class)",
      "companion": null,
-     "companion_index": 99
+     "companion_index": 17
     },
     {
      "number": 15,
@@ -82,7 +80,7 @@
      "speed": "hs",
      "role": "rear USB-A, USB 2 only",
      "companion": null,
-     "companion_index": 99
+     "companion_index": 17
     },
     {
      "number": 16,
@@ -91,7 +89,7 @@
      "speed": "hs",
      "role": "internal: MediaTek MT7922 Bluetooth",
      "companion": null,
-     "companion_index": 99
+     "companion_index": 17
     },
     {
      "number": 17,
@@ -100,7 +98,7 @@
      "speed": "hs",
      "role": "internal: nothing seen on it under Linux; kept so no device is lost",
      "companion": null,
-     "companion_index": 99
+     "companion_index": 17
     }
    ]
   },
@@ -234,5 +232,8 @@
     }
    ]
   }
+ ],
+ "models": [
+  "MacPro7,1"
  ]
 }

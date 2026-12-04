@@ -36,16 +36,35 @@ class MapTests(unittest.TestCase):
         self.assertEqual(sorted(p["IONameMatch"] for p in pers.values()), ["XH00", "XHC0", "XHC1", "XHC2"])
 
     def test_same_shape_as_apples_own_personalities(self):
-        """Keys and classes equal those of Apple's iMac20,1-XHC1 personality (no `model` filter)."""
+        """Keys and classes equal those of Apple's iMac20,1-XHC1 personality (including the `model` filter)."""
         if not os.path.exists(APPLE_PLATFORM_PROPS):
             self.skipTest("Apple's AppleUSBHostPlatformProperties not on this host")
         apple = plistlib.loads(usbmap.read_bytes(APPLE_PLATFORM_PROPS))["IOKitPersonalities_x86_64"]["iMac20,1-XHC1"]
         ours = next(iter(usbmap.personalities(self.data).values()))
         for key in ("CFBundleIdentifier", "IOClass", "IOProviderClass"):
             self.assertEqual(ours[key], apple[key])
+        self.assertEqual(set(ours), set(apple))
         self.assertEqual(set(ours["IOProviderMergeProperties"]), set(apple["IOProviderMergeProperties"]))
         entry = next(iter(ours["IOProviderMergeProperties"]["ports"].values()))
         self.assertLessEqual(set(entry), {"usb-port-number", "UsbConnector", "kUSBCompanionIndex"})
+
+    def test_every_personality_has_the_model_filter(self):
+        """AppleUSBHostController::matchPropertyTable rejects a personality without model/board-id."""
+        pers = usbmap.personalities(self.data)
+        self.assertEqual(len(pers), len(self.data["models"]) * len(self.data["controllers"]))
+        for name, p in pers.items():
+            self.assertIn(p["model"], self.data["models"])
+            self.assertTrue(name.startswith(p["model"] + "-"))
+
+    def test_companion_index_only_on_usb2_entries_and_in_range_or_beyond(self):
+        for c in self.data["controllers"]:
+            for p in c["ports"]:
+                if "companion_index" in p:
+                    self.assertEqual(p["speed"], "hs", "USB 3 ports never ask for a companion")
+                    if p["companion"] is None:
+                        self.assertGreaterEqual(p["companion_index"], c["port_count"])
+                    else:
+                        self.assertEqual(p["companion_index"], p["companion"] - 1)
 
     def test_port_numbers_are_4_byte_le_data(self):
         for pers in usbmap.personalities(self.data).values():

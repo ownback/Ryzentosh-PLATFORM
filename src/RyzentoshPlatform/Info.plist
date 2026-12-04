@@ -20,7 +20,7 @@
 	<string>0.1.0</string>
 	<key>IOKitPersonalities</key>
 	<dict>
-		<key>B650E-I-XH00</key>
+		<key>MacPro7,1-XH00</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.apple.driver.AppleUSBHostMergeProperties</string>
@@ -65,7 +65,7 @@
 						<key>UsbConnector</key>
 						<integer>255</integer>
 						<key>kUSBCompanionIndex</key>
-						<integer>99</integer>
+						<integer>17</integer>
 						<key>usb-port-number</key>
 						<data>
 						CwAAAA==
@@ -76,7 +76,7 @@
 						<key>UsbConnector</key>
 						<integer>0</integer>
 						<key>kUSBCompanionIndex</key>
-						<integer>99</integer>
+						<integer>17</integer>
 						<key>usb-port-number</key>
 						<data>
 						DwAAAA==
@@ -87,7 +87,7 @@
 						<key>UsbConnector</key>
 						<integer>255</integer>
 						<key>kUSBCompanionIndex</key>
-						<integer>99</integer>
+						<integer>17</integer>
 						<key>usb-port-number</key>
 						<data>
 						EAAAAA==
@@ -98,7 +98,7 @@
 						<key>UsbConnector</key>
 						<integer>255</integer>
 						<key>kUSBCompanionIndex</key>
-						<integer>99</integer>
+						<integer>17</integer>
 						<key>usb-port-number</key>
 						<data>
 						EQAAAA==
@@ -108,8 +108,6 @@
 					<dict>
 						<key>UsbConnector</key>
 						<integer>10</integer>
-						<key>kUSBCompanionIndex</key>
-						<integer>5</integer>
 						<key>usb-port-number</key>
 						<data>
 						AQAAAA==
@@ -119,8 +117,6 @@
 					<dict>
 						<key>UsbConnector</key>
 						<integer>3</integer>
-						<key>kUSBCompanionIndex</key>
-						<integer>9</integer>
 						<key>usb-port-number</key>
 						<data>
 						BQAAAA==
@@ -128,8 +124,10 @@
 					</dict>
 				</dict>
 			</dict>
+			<key>model</key>
+			<string>MacPro7,1</string>
 		</dict>
-		<key>B650E-I-XHC0</key>
+		<key>MacPro7,1-XHC0</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.apple.driver.AppleUSBHostMergeProperties</string>
@@ -185,8 +183,10 @@
 					</dict>
 				</dict>
 			</dict>
+			<key>model</key>
+			<string>MacPro7,1</string>
 		</dict>
-		<key>B650E-I-XHC1</key>
+		<key>MacPro7,1-XHC1</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.apple.driver.AppleUSBHostMergeProperties</string>
@@ -242,8 +242,10 @@
 					</dict>
 				</dict>
 			</dict>
+			<key>model</key>
+			<string>MacPro7,1</string>
 		</dict>
-		<key>B650E-I-XHC2</key>
+		<key>MacPro7,1-XHC2</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.apple.driver.AppleUSBHostMergeProperties</string>
@@ -272,6 +274,8 @@
 					</dict>
 				</dict>
 			</dict>
+			<key>model</key>
+			<string>MacPro7,1</string>
 		</dict>
 	</dict>
 	<key>OSBundleLibraries</key>
