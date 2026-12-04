@@ -99,6 +99,43 @@ class MapTests(unittest.TestCase):
                     self.assertIsNone(p["companion"])
 
 
+class VerifyLiveTests(unittest.TestCase):
+    def test_old_map_fails_exactly_where_the_new_map_differs(self):
+        """The recorded live tree is the OLD map: only the chipset controller's companions and
+        the cosmetic registry names differ. CPU controllers and every connector already agree."""
+        data = usbmap.load()
+        snap = usbmap.load(usbmap.FIX_IOREG)
+        errs = usbmap.verify_live(data, snap)
+        self.assertTrue(errs)
+        self.assertTrue(all(e.startswith("XH00") for e in errs), errs)
+
+    def test_a_tree_equal_to_the_map_passes(self):
+        data = usbmap.load()
+        snap = {"controllers": []}
+        pred = {c["name"]: usbmap.predict_companions(c) for c in data["controllers"]}
+        for c in data["controllers"]:
+            snap["controllers"].append({
+                "name": c["name"], "port-count": c["port_count"],
+                "ports": [{"name": p["name"], "number": p["number"], "connector": p["connector"],
+                           "protocols": ["3.x"] if p["speed"] == "ss" else ["1.x", "2.0"],
+                           "companion": pred[c["name"]].get(p["number"])} for p in c["ports"]]})
+        self.assertEqual(usbmap.verify_live(data, snap), [])
+
+
+class DependencyTests(unittest.TestCase):
+    def test_required_libraries_exist_on_this_host(self):
+        base = "/System/Library/Extensions/IOUSBHostFamily.kext/Contents/PlugIns/AppleUSBHostMergeProperties.kext/Contents/Info.plist"
+        if not os.path.exists(base):
+            self.skipTest("not a macOS host")
+        info = plistlib.loads(usbmap.read_bytes(base))
+        libs = usbmap.info_plist(usbmap.load())["OSBundleLibraries"]
+        self.assertEqual(info["CFBundleIdentifier"], usbmap.MERGE_ID)
+        self.assertGreaterEqual(tuple(map(int, info["CFBundleVersion"].split("."))),
+                                tuple(map(int, libs[usbmap.MERGE_ID].split("."))))
+        self.assertLessEqual(tuple(map(int, info["OSBundleCompatibleVersion"].split("."))),
+                             tuple(map(int, libs[usbmap.MERGE_ID].split("."))))
+
+
 class CompanionModelTests(unittest.TestCase):
     """Apple's positional pairing (AppleUSBXHCI::getCompanionPortGated)."""
 

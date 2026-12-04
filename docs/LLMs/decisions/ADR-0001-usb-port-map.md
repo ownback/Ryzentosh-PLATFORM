@@ -1,0 +1,71 @@
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
+# ADR-0001: USB port map as Apple-style personalities (replaces USBToolBox + UTBMap)
+
+Status: **proposed** (Project Lead, claude-sonnet-5-5/high; independent review pending). Issue: [PLATFORM#8](https://github.com/ownback/Ryzentosh-PLATFORM/issues/8).
+Evidence: [usb-xhci-port-description.md](../re/usb-xhci-port-description.md) (RE of 25G241), the live IORegistry of 2026-12-04 and the recorded UTBMap (`tests/fixtures/`).
+
+## Context
+
+- Today two kexts describe the ports: `USBToolBox.kext` (engine, 1.2.0, loaded through Lilu's dependency chain) and `UTBMap.kext` (codeless map).
+  The engine merges `port-count`/`ports` into the controllers **and removes the firmware's ACPI port children** (`ACPI removed by USBToolBox` is set on
+  all four controllers' ACPI nodes).
+- A real Mac describes its ports in one of two ways: ACPI children of the controller with `_UPC`/`_PLD` (every Mac whose firmware Apple writes), or
+  `AppleUSBHostMergeProperties` personalities keyed by controller name and model in `AppleUSBHostPlatformProperties.kext` (25G241 ships `iMac20,1`,
+  `iMac20,2` and `iMacPro1,1`). Both end in `AppleUSBXHCIPCI::createPort` (RE §1).
+- The board's firmware (ASUS ROG STRIX B650E-I, BIOS 4005) puts `RHUB/PRT<n>` devices under each controller. Apple's lookup (`getAcpiPort`) matches children by `_ADR`
+  and `_UPC`; its types are imperfect (a USB 2-only Type-A port is declared type 3).
+- Apple stops after **15 created ports per controller** in 25G241 (RE §3). The chipset xHCI (`1022:43f7`) has 17 ports; today 8 are mapped.
+- Live defect found by the comparison: on the chipset controller the USB 3 nodes have **no companion** and USB 2 ports pair with **each other** (RE §4), because
+  Apple pairs by position inside the xHCI protocol ranges and this controller's USB 3 ports precede its USB 2 ports in two capabilities.
+
+## Decision
+
+Describe the ports as **codeless personalities of class `AppleUSBHostMergeProperties`**, one per xHCI controller, exactly the interface Apple's own
+`AppleUSBHostPlatformProperties` uses, inside `RyzentoshPlatform.kext`. USBToolBox.kext and UTBMap.kext leave the EFI.
+
+- Per entry only what Apple's personalities carry: `usb-port-number` (4-byte data) and `UsbConnector`. Plus `kUSBCompanionIndex` (the key Apple reads for the
+  companion, RE §4) on exactly the ports where Apple's positional rule would pair wrongly (all of the chipset controller).
+- No `port`, `usb-port-type`, `#comment` (USBToolBox-isms; RE §2: ignored or overwritten by Apple's code).
+- Port names follow Apple's convention (`HSnn`/`SSnn` by position in the protocol's port range). They are cosmetic: matching uses `usb-port-number` only.
+- The map is data (`src/usb/b650e-i.json`); the plist is generated; a checker proves the generated map equals the live UTBMap and the live IORegistry
+  (ports, `UsbConnector`, speed), that Apple's pairing rule yields the intended companions, and that the 15-port limit holds.
+
+### Port types
+
+`UsbConnector` is the ACPI `_UPC` type Apple's code reads: 0 Type A (USB 2), 3 USB 3 Type A, 8/9/10 Type C, 255 internal. Both halves of one connector carry the
+same value (as on Apple's iMac personalities). Apple special-cases only 9 (Type-C port class when an ACPI port device exists), 255 and 2; the map uses 10 for the two
+USB-C ports without a Type-C controller, as the firmware does, so no Type-C class is requested.
+Internal devices (USB audio, MediaTek Bluetooth) are 255. Unwired ports are not listed (Apple powers them off); the 7 rear/internal ports the old map already left out stay out
+(front-panel headers, AURA controller): 8 mapped + 9 left out would exceed the 15-port limit, so adding the headers later needs a choice, not just entries.
+
+## Options considered
+
+| | Option | Verdict |
+|---|---|---|
+| A | **Personalities of `AppleUSBHostMergeProperties` (Apple's own mechanism for x86 iMacs)** | **Chosen.** No code, no Lilu, no kext ordering, nothing of ours in the USB path at runtime. |
+| B | Keep USBToolBox + UTBMap | Rejected: a third-party engine that deletes ACPI nodes and sets keys Apple ignores; wrong companions on the chipset xHCI; not in the end-state tree. |
+| C | Our own USB map engine in code | Rejected: Apple's code already does the job from data; code adds risk for no parity gain. |
+| D | Use the firmware's ACPI `_UPC`/`_PLD` alone (the way a non-iMac Mac does) | Not chosen: its types are wrong in places (USB 2-only Type-A declared 3), the XHC0 `HS02` is type 0 while its `SS02` is 3, and 17 ports exceed the 15-port limit. An SSDT correction belongs in Ryzentosh-ACPI if ever needed. |
+
+## EFI candidate (for the Root Orchestrator / EFI Lead; nothing is staged by this PR)
+
+- **Leaves** (`config.plist` `Kernel -> Add` and the files): `USBToolBox.kext`, `UTBMap.kext`.
+- **Enters**: `RyzentoshPlatform.kext` (release artifact of this repo, `tools/build.sh`; bundle `org.ryzentosh.platform`, codeless: `ExecutablePath` empty, `PlistPath`
+  `Contents/Info.plist`, `Arch` `x86_64`, `MinKernel`/`MaxKernel` empty, `Enabled` true). It needs nothing loaded before it (Apple's `AppleUSBHostMergeProperties` is in the system
+  collection), so its position in the list is free.
+- **Unchanged**: `Lilu`, `VirtualSMC`, `NVMeFix`, `RestrictEvents` stay until their own parts land in the same kext.
+- Boot-args, NVRAM, SSDTs, `XhciPortLimit` (stays `false`): unchanged. `SSDT-EC-USBX` (USB port power) stays.
+- Expected after the boot: `python3 -I tools/usbmap.py verify-live` prints `ok`; XHC controllers show no `ACPI removed by USBToolBox`.
+
+## Risks and open points
+
+- **Firmware ACPI children stay.** Without USBToolBox the `RHUB/PRT<n>` devices remain in the ACPI plane. See RE follow-up for what Apple's code does with a matching ACPI device when a `ports`
+  table is present (extras are added, and `UsbConnector` 9 selects the Type-C class): [pending, filled from the follow-up].
+- The chipset controller's protocol-capability layout (USB 3 ports 1-5, USB 2 ports 6-17, two USB 3 capabilities) is **inferred** from the live nodes and Apple's code; it reproduces
+  all eight live companion links (checker, `model` section). The device test settles it.
+- Matching is by the controller's ACPI name. A BIOS update that renames the nodes needs a recheck (same as today).
+- Rollback: restore `USBToolBox.kext` + `UTBMap.kext` in `config.plist` and remove `RyzentoshPlatform.kext` (the EFI Lead keeps `EFI/OC.prev`).
+
+## Consequences
+
+`RyzentoshPlatform.kext` exists as a codeless bundle with a generator and checker; later parts (NVMe power, sensors) add an executable to the same bundle without touching the USB data.
