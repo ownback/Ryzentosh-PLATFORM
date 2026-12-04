@@ -3,6 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/). Release stages: research → alpha → beta → stable.
 
 ## [Unreleased]
+- Research: what RestrictEvents does on this machine and what replaces it (`docs/LLMs/re/RE-restrictevents-jobs.md` + RE findings, #11): its three active jobs all depend on the MacPro7,1 SMBIOS model (J1/J2) or on fixed Intel name tables (J3); no OpenCore memory/PCI data replaces them honestly.
 - Build: `tools/build.sh` is reproducible (normalised modes and mtimes, sorted file list, `zip -X`); CI builds twice and compares. Writes zip and Info.plist sha256s to `build/RyzentoshPlatform.kext.sha256`.
 - USB port map as `AppleUSBHostMergeProperties` personalities in `RyzentoshPlatform.kext` (replaces USBToolBox + UTBMap): data file, generator, checker against the live UTBMap and IORegistry, host tests, RE of Apple's xHCI port-description path in 25G241 (#8).
 - Research: RB-0003e (T2/SEP presence signals, consumers, the libAppleSSE wait) and RB-0003f (Secure Enclave features) in `docs/LLMs/re/` (PR #5).
