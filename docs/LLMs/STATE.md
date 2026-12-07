@@ -15,15 +15,16 @@ Release 0.1.0-alpha prep (non-GPU EFI; plan: control plane `docs/LLMs/RELEASE-0.
 This repo ships one kext, **RyzentoshPlatform.kext**: NVMe power (replaces NVMeFix), USB port map (replaces USBToolBox + UTBMap), RestrictEvents' jobs, non-CPU sensors, kext-side sleep/wake. ACPI is Ryzentosh-ACPI's. USB audio and I225-V Ethernet are parity rows with no kext work. No SSE code.
 
 ## In flight
-- PR #15: Fable READY on c078625 (after CHANGES REQUESTED passes; fixes from the EFI Lead's bench run folded in; a doc wording fix after it). Undrafted. Then tag **v0.1.0-rc1** (pre-release with the zip, sha256 and notes) on the merged commit and tell the Orchestrator.
-- Linux ground truth for the USB map comes from bridge task 0007 (Orchestrator forwards the outbox); compare it with `docs/LLMs/bench/USB-PCHECKS.md` and `src/usb/b650e-i.json`; do not block on it.
-- E-1 logs (Orchestrator's bench): run the criteria via `tools/bench/e1-sse.sh`, update the compatibility matrix rows, close #4.
-- Bench boots are the Orchestrator's; no bench time for the Lead.
+- **v0.1.0-rc1 tagged** (annotated, git tag only, no GitHub Release; pushed by the Orchestrator on 40be0e7). A clean `tools/build.sh` at the tag gives zip 0a370fc7be4cba5f64c141cf155fb2db0de8d95b1b4ceb330a54386b43458deb, Info.plist 5fb24f41...; tag and hashes sent to the EFI Lead for the USB candidate (order on the bench: CPU, then USB).
+- **E-1 kept** (bench boot 2026-12-07 01:08:30Z): first observation of the 30 s wait: passd 60 retry lines over 29.6 s, cold PassKit probe 20.7 s, warm 0.002 s, result false both (as the baseline), 0 crashes, 0 panics. Posted in #4; #4 stays open for the RC-soak UI check (`e1-sse.sh --ui-ok`, desktop stall) and the matrix row.
+- **NVMe built-in** live and kept (bench: diskutil Internal, IOPolledInterface). **Sleep** is N/A for 0.1: the GPU-neutral setup cannot sleep (`.Display_boot` preventer); removed from the USB P-checks (this small docs PR).
+- USB boot test pending (Orchestrator's bench): `usbmap.py verify-live` + per-row `bench`; then close #8 with the results. Linux ground truth (bridge 0007) will be forwarded: compare with the P-check table.
+- Bench boots are the Orchestrator's. Usage is limited; pace.
 
 ## Next step
-1. Merge of #15 (owner/Orchestrator) -> tag v0.1.0-rc1 -> report to the Orchestrator.
-2. After the USB boot test: close #8 with the results; update TESTPLAN. After E-1: matrix rows, close #4.
-3. Open decisions elsewhere: SMBIOS model (RB-0003c; MacPro7,1 for 0.1), J3 CPU name, APST yes/no (A/B after 0.1), BIOS ASPM option for GPP1.
+1. USB bench result -> compare with `USB-PCHECKS.md`, fix `src/usb/b650e-i.json` only with evidence, close #8.
+2. RC soak: rerun `e1-sse.sh` with the human inputs; then the matrix row (Apple Pay / NFC / Secure Element: not available) and close #4.
+3. Open decisions elsewhere: SMBIOS model (RB-0003c; MacPro7,1 for 0.1), J3 CPU name, APST (A/B after 0.1), BIOS ASPM option for GPP1.
 
 ## Blockers
 None. Open (RB-0003e section 7): the PassKitCore static call site, and the unobserved 30 s wait (E-1 observes it).

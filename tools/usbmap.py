@@ -460,6 +460,7 @@ def pchecks_markdown(data):
            "```", "python3 -I tools/usbmap.py verify-live", "python3 -I tools/usbmap.py bench --usb3 <VID:PID of a USB 3 stick> --usb2 <VID:PID of a USB 2 device>", "```", "",
            "`verify-live` is P-0 (ports, `UsbConnector`, speed, companions, `hw.model` in `models`). Each row names the exact command: `VID:PID@CTRL:PORT` states where the device must land, and",
            "`bench` FAILs on any other port, on a USB 3 stick that shows up on a USB 2 node, and on a device that is not found. Which physical connector a row is: plug the device, run the row, and write the connector label from the rear I/O panel next to the row in the bench report (the first bench run fills this in; Linux ground truth, bridge task 0007, cross-checks it).",
+           "**Sleep/wake is out of the 0.1 checks**: the GPU-neutral setup cannot sleep (`pmset -g assertions` shows the `.Display_boot` system-sleep preventer of the firmware framebuffer); sleep returns with the GPU work.",
            "Raw `Device Speed` is recorded for the report (the numbers are the IOUSBHostFamily enum; the link class is what is checked).", "",
            "| P | Controller | Port # | Node | Speed | `UsbConnector` | Where | Companion | Bench action | Expected |", "|---|---|---|---|---|---|---|---|---|---|"]
     n = 0
