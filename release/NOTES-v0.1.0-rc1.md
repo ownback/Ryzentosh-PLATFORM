@@ -19,7 +19,7 @@ In `config.plist` `Kernel -> Add`: **remove** `USBToolBox.kext` and `UTBMap.kext
 **`PlatformInfo -> Generic -> SystemProductName` must equal an entry of `supported_models` (`MacPro7,1`).** Apple's matching rejects a personality whose `model` differs, and the internal USB audio and Bluetooth ports would be lost.
 
 ## Checks (bench)
-`docs/LLMs/bench/USB-PCHECKS.md` (generated per port) with `python3 -I tools/usbmap.py verify-live` and `bench`; sleep/wake x3.
+`docs/LLMs/bench/USB-PCHECKS.md` (generated per port) with `python3 -I tools/usbmap.py verify-live` and `bench`. Sleep/wake is not part of the 0.1 checks (the GPU-neutral setup cannot sleep).
 
 ## Known issues
 - Hardware test pending: this is a candidate. Chipset ports 1 and 5 were never tested at USB 3 speed.

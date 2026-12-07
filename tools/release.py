@@ -53,6 +53,7 @@ def build_manifest():
             "chipset ports 1 and 5 have never been tested at USB 3 speed",
             "a SMBIOS model that is not in supported_models makes the personalities not match: the internal USB audio and Bluetooth ports are then lost",
             "never enable together with USBToolBox + UTBMap",
+            "sleep/wake is not checked in 0.1: the GPU-neutral setup cannot sleep (firmware framebuffer holds the .Display_boot sleep preventer)",
         ],
     }
 
