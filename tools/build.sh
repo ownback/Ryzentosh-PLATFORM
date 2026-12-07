@@ -14,12 +14,13 @@ out=build/RyzentoshPlatform.kext
 rm -rf build/RyzentoshPlatform.kext build/RyzentoshPlatform.kext.zip build/RyzentoshPlatform.kext.zip.sha256
 mkdir -p "$out/Contents"
 cp src/RyzentoshPlatform/Info.plist "$out/Contents/Info.plist"
-plutil -lint "$out/Contents/Info.plist"
+python3 -I -c 'import plistlib,sys; plistlib.load(open(sys.argv[1],"rb"))' "$out/Contents/Info.plist"
 find "$out" -type d -exec chmod 755 {} +
 find "$out" -type f -exec chmod 644 {} +
 find "$out" -exec touch -t 202601010000.00 {} +
-(cd build && find RyzentoshPlatform.kext | sort | /usr/bin/zip -q -X -@ RyzentoshPlatform.kext.zip)
-{
-  shasum -a 256 build/RyzentoshPlatform.kext.zip
-  shasum -a 256 "$out/Contents/Info.plist"
-} | tee build/RyzentoshPlatform.kext.sha256
+(cd build && find RyzentoshPlatform.kext | sort | zip -q -X -@ RyzentoshPlatform.kext.zip)
+python3 -I - build/RyzentoshPlatform.kext.zip "$out/Contents/Info.plist" <<'PY' | tee build/RyzentoshPlatform.kext.sha256
+import hashlib, sys
+for p in sys.argv[1:]:
+    print("%s  %s" % (hashlib.sha256(open(p, "rb").read()).hexdigest(), p))
+PY

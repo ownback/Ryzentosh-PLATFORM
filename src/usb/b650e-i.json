@@ -71,7 +71,8 @@
      "speed": "hs",
      "role": "internal: ASUS USB audio (ALC4080 class)",
      "companion": null,
-     "companion_index": 17
+     "companion_index": 17,
+     "device": "0b05:1a5c"
     },
     {
      "number": 15,
@@ -89,7 +90,8 @@
      "speed": "hs",
      "role": "internal: MediaTek MT7922 Bluetooth",
      "companion": null,
-     "companion_index": 17
+     "companion_index": 17,
+     "device": "0489:e0e2"
     },
     {
      "number": 17,

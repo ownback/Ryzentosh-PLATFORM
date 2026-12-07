@@ -218,6 +218,84 @@ class VerifyLiveTests(unittest.TestCase):
         self.assertEqual(usbmap.verify_live(data, snap), [])
 
 
+def passing_snapshot(data, devices):
+    """A snapshot equal to the map, with `devices` = {(controller, port): (vid, pid)} attached."""
+    snap = {"hw_model": data["models"][0], "controllers": []}
+    for c in data["controllers"]:
+        pred = usbmap.predict_companions(c)
+        ports = []
+        for p in c["ports"]:
+            devs = []
+            if (c["name"], p["number"]) in devices:
+                vid, pid = devices[(c["name"], p["number"])]
+                devs.append({"vid": vid, "pid": pid, "speed": 3 if p["speed"] == "ss" else 2})
+            ports.append({"name": p["name"], "number": p["number"], "connector": p["connector"],
+                          "protocols": ["3.x"] if p["speed"] == "ss" else ["1.x", "2.0"],
+                          "companion": pred.get(p["number"]), "devices": devs})
+        snap["controllers"].append({"name": c["name"], "port-count": c["port_count"], "ports": ports})
+    return snap
+
+
+class BenchTests(unittest.TestCase):
+    INTERNAL = {("XH00", 11): ("0b05", "1a5c"), ("XH00", 16): ("0489", "e0e2")}
+
+    def setUp(self):
+        self.data = usbmap.load()
+
+    def test_a_correct_system_passes(self):
+        devs = dict(self.INTERNAL)
+        devs[("XH00", 5)] = ("0781", "5572")      # USB 3 stick on the USB-A SS node
+        devs[("XHC0", 2)] = ("1c4f", "0151")      # USB 2 keyboard on an HS node
+        lines, errs = usbmap.bench(self.data, passing_snapshot(self.data, devs), usb3=["0781:5572"], usb2=["1c4f:0151"])
+        self.assertEqual(errs, [])
+        self.assertEqual(sum(l.startswith("PASS") for l in lines), 4)
+
+    def test_usb3_stick_on_a_usb2_node_fails(self):
+        devs = dict(self.INTERNAL)
+        devs[("XH00", 10)] = ("0781", "5572")     # HS node of the same connector: pairing broken
+        _, errs = usbmap.bench(self.data, passing_snapshot(self.data, devs), usb3=["0781:5572"])
+        self.assertTrue(any("landed on XH00 port 10 (hs)" in e for e in errs))
+
+    def test_expected_port_is_enforced(self):
+        devs = dict(self.INTERNAL)
+        devs[("XH00", 5)] = ("0781", "5572")
+        snap = passing_snapshot(self.data, devs)
+        self.assertEqual(usbmap.bench(self.data, snap, usb3=["0781:5572@XH00:5"])[1], [])
+        _, errs = usbmap.bench(self.data, snap, usb3=["0781:5572@XH00:1"])   # other USB 3 port: wrong row
+        self.assertTrue(any("expected a ss port at XH00 port 1" in e for e in errs))
+
+    def test_bad_arguments_are_failures_not_tracebacks(self):
+        snap = passing_snapshot(self.data, dict(self.INTERNAL))
+        for bad in ("zz", "0781:55", "0781:5572@XH00", "0781:5572@XH00:x"):
+            _, errs = usbmap.bench(self.data, snap, usb3=[bad])
+            self.assertTrue(any("expected" in e for e in errs), bad)
+
+    def test_missing_internal_device_and_missing_stick_fail(self):
+        devs = {("XH00", 11): ("0b05", "1a5c")}   # Bluetooth missing
+        _, errs = usbmap.bench(self.data, passing_snapshot(self.data, devs), usb3=["0781:5572"])
+        self.assertTrue(any("0489:e0e2" in e for e in errs))
+        self.assertTrue(any("not attached" in e for e in errs))
+
+    def test_wrong_model_fails_the_bench(self):
+        snap = passing_snapshot(self.data, dict(self.INTERNAL))
+        snap["hw_model"] = "iMac20,1"
+        _, errs = usbmap.bench(self.data, snap)
+        self.assertTrue(any("hw.model" in e for e in errs))
+
+    def test_pcheck_table_has_one_row_per_port_and_is_in_sync(self):
+        md = usbmap.pchecks_markdown(self.data)
+        self.assertEqual(md.count("| P-"), sum(len(c["ports"]) for c in self.data["controllers"]))
+        self.assertEqual(usbmap.read_bytes(usbmap.PCHECKS).decode(), md)
+
+    def test_internal_device_field_only_on_internal_ports(self):
+        d = copy.deepcopy(self.data)
+        ctrl(d, "XHC0")["ports"][0]["device"] = "dead:beef"
+        self.assertTrue(usbmap.check_data(d))
+        d = copy.deepcopy(self.data)
+        ctrl(d, "XH00")["ports"][4]["device"] = "zzzz:1234"          # internal port, but not hex
+        self.assertTrue(usbmap.check_data(d))
+
+
 class DependencyTests(unittest.TestCase):
     def test_required_libraries_exist_on_this_host(self):
         base = "/System/Library/Extensions/IOUSBHostFamily.kext/Contents/PlugIns/AppleUSBHostMergeProperties.kext/Contents/Info.plist"
@@ -289,6 +367,20 @@ class IoregParserTests(unittest.TestCase):
         names = [c["name"] for c in snap["controllers"]]
         self.assertEqual(names, ["XH00", "XHC0", "XHC1", "XHC2"])
         self.assertEqual(sum(len(c["ports"]) for c in snap["controllers"]), 17)
+
+    def test_devices_directly_on_a_port_are_recorded_and_hub_children_are_not(self):
+        text = "\n".join([
+            "+-o XH00@01000000  <class AppleUSBXHCIPCI, id 0x1, registered>",
+            "  | {", '  |   "port-count" = <11000000>', "  | }",
+            "  +-o HS04@01500000  <class AppleUSB20XHCIPort, id 0x2, registered>",
+            "  | | {", '  | |   "usb-port-number" = <0b000000>', "  | | }",
+            "  | +-o USB Audio@01500000  <class IOUSBHostDevice, id 0x3, registered>",
+            "  | | | {", '  | | |   "idVendor" = 2821', '  | | |   "idProduct" = 6748', '  | | |   "Device Speed" = 2', "  | | | }",
+            "  | | +-o child@01510000  <class IOUSBHostDevice, id 0x4, registered>",
+            "  | | | | {", '  | | | |   "idVendor" = 1', "  | | | | }",
+        ])
+        c = usbmap_ioreg.parse_ioreg(text)[0]
+        self.assertEqual(c["ports"][0]["devices"], [{"vid": "0b05", "pid": "1a5c", "speed": 2}])
 
     def test_parser_reads_a_minimal_tree(self):
         text = "\n".join([

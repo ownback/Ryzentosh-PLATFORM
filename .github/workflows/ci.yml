@@ -18,7 +18,8 @@ jobs:
             done
           fi
           ! git grep -nE '\b([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b' -- . ':!*.md' || { echo 'MAC-like string found'; exit 1; }
-          ! git grep -nE '/Users/[a-z]+' -- . ':!.github/*' || { echo 'home path found'; exit 1; }
+          ! git grep -nE '/(Users|home)/[a-z]+' -- . ':!.github/*' || { echo 'home path found'; exit 1; }
+          [ -z "$(git ls-files '*.pyc' '*__pycache__*')" ] || { echo 'compiled Python files are committed'; exit 1; }
       - name: SPDX headers on sources
         run: |
           missing=$(git ls-files '*.c' '*.cpp' '*.h' '*.hpp' '*.m' '*.mm' '*.swift' '*.rs' | while read f; do head -5 "$f" | grep -q SPDX-License-Identifier || echo "$f"; done)

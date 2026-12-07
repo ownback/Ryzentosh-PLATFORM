@@ -16,6 +16,7 @@ Maintained by repo-cartographer. The USB port map exists (data + generator + che
 - `src/RyzentoshPlatform/Info.plist`: generated from it by `tools/usbmap.py generate`. Never edited by hand; CI fails on drift.
 - `tools/usbmap.py`: `generate`, `check` (data sanity, drift, comparison with the recorded live UTBMap and live IORegistry, and a model of Apple's companion rule), `verify-live` (the device test), `report`.
 - `tools/usbmap_ioreg.py`: read-only snapshot of the xHCI port tree from `ioreg` (facts only).
+- `tools/bench/` and `docs/LLMs/bench/`: the 0.1 bench checks (E-1 verdict logic + collector, PassKit probe, generated USB P-checks, NVMe `built-in` hand-off). `tools/usbmap.py bench`/`pchecks`: device-level USB checks and the generated table. `release/` + `tools/release.py`: manifest (checked in CI) and release notes.
 - `tools/build.sh`: assembles `build/RyzentoshPlatform.kext` and a zip + sha256. `tools/ci.sh`: what CI runs.
 - `tests/test_usbmap.py` + `tests/fixtures/`: host tests; fixtures are the recorded live UTBMap facts and the live IORegistry port tree (2026-12-04, 25G241).
 
