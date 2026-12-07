@@ -36,7 +36,11 @@
      "connector": 10,
      "speed": "ss",
      "role": "rear USB-C 20 Gbps, USB 3 half",
-     "companion": 6
+     "companion": 6,
+     "evidence": [
+      "fw",
+      "spec"
+     ]
     },
     {
      "number": 5,
@@ -44,7 +48,11 @@
      "connector": 3,
      "speed": "ss",
      "role": "rear USB-A 10 Gbps, USB 3 half",
-     "companion": 10
+     "companion": 10,
+     "evidence": [
+      "fw",
+      "spec"
+     ]
     },
     {
      "number": 6,
@@ -53,7 +61,12 @@
      "speed": "hs",
      "role": "rear USB-C 20 Gbps, USB 2 half",
      "companion": 1,
-     "companion_index": 0
+     "companion_index": 0,
+     "evidence": [
+      "fw",
+      "spec",
+      "owner"
+     ]
     },
     {
      "number": 10,
@@ -62,7 +75,12 @@
      "speed": "hs",
      "role": "rear USB-A 10 Gbps, USB 2 half",
      "companion": 5,
-     "companion_index": 4
+     "companion_index": 4,
+     "evidence": [
+      "fw",
+      "spec",
+      "owner"
+     ]
     },
     {
      "number": 11,
@@ -72,7 +90,11 @@
      "role": "internal: ASUS USB audio (ALC4080 class)",
      "companion": null,
      "companion_index": 17,
-     "device": "0b05:1a5c"
+     "device": "0b05:1a5c",
+     "evidence": [
+      "fw",
+      "live"
+     ]
     },
     {
      "number": 15,
@@ -81,7 +103,11 @@
      "speed": "hs",
      "role": "rear USB-A, USB 2 only",
      "companion": null,
-     "companion_index": 17
+     "companion_index": 17,
+     "evidence": [
+      "spec",
+      "owner"
+     ]
     },
     {
      "number": 16,
@@ -91,7 +117,11 @@
      "role": "internal: MediaTek MT7922 Bluetooth",
      "companion": null,
      "companion_index": 17,
-     "device": "0489:e0e2"
+     "device": "0489:e0e2",
+     "evidence": [
+      "fw",
+      "live"
+     ]
     },
     {
      "number": 17,
@@ -100,7 +130,10 @@
      "speed": "hs",
      "role": "internal: nothing seen on it under Linux; kept so no device is lost",
      "companion": null,
-     "companion_index": 17
+     "companion_index": 17,
+     "evidence": [
+      "fw"
+     ]
     }
    ]
   },
@@ -129,7 +162,12 @@
      "connector": 9,
      "speed": "hs",
      "role": "rear USB-C 10 Gbps with DisplayPort, USB 2 half",
-     "companion": 3
+     "companion": 3,
+     "evidence": [
+      "fw",
+      "spec",
+      "owner"
+     ]
     },
     {
      "number": 2,
@@ -137,7 +175,12 @@
      "connector": 3,
      "speed": "hs",
      "role": "rear USB-A 10 Gbps, USB 2 half",
-     "companion": 4
+     "companion": 4,
+     "evidence": [
+      "fw",
+      "spec",
+      "live"
+     ]
     },
     {
      "number": 3,
@@ -145,7 +188,11 @@
      "connector": 9,
      "speed": "ss",
      "role": "rear USB-C 10 Gbps with DisplayPort, USB 3 half",
-     "companion": 1
+     "companion": 1,
+     "evidence": [
+      "fw",
+      "spec"
+     ]
     },
     {
      "number": 4,
@@ -153,7 +200,11 @@
      "connector": 3,
      "speed": "ss",
      "role": "rear USB-A 10 Gbps, USB 3 half",
-     "companion": 2
+     "companion": 2,
+     "evidence": [
+      "fw",
+      "spec"
+     ]
     }
    ]
   },
@@ -182,7 +233,12 @@
      "connector": 3,
      "speed": "hs",
      "role": "rear USB-A 10 Gbps, USB 2 half",
-     "companion": 3
+     "companion": 3,
+     "evidence": [
+      "fw",
+      "spec",
+      "live"
+     ]
     },
     {
      "number": 2,
@@ -190,7 +246,12 @@
      "connector": 3,
      "speed": "hs",
      "role": "rear USB-A 10 Gbps, USB 2 half",
-     "companion": 4
+     "companion": 4,
+     "evidence": [
+      "fw",
+      "spec",
+      "owner"
+     ]
     },
     {
      "number": 3,
@@ -198,7 +259,11 @@
      "connector": 3,
      "speed": "ss",
      "role": "rear USB-A 10 Gbps, USB 3 half",
-     "companion": 1
+     "companion": 1,
+     "evidence": [
+      "fw",
+      "spec"
+     ]
     },
     {
      "number": 4,
@@ -206,7 +271,11 @@
      "connector": 3,
      "speed": "ss",
      "role": "rear USB-A 10 Gbps, USB 3 half",
-     "companion": 2
+     "companion": 2,
+     "evidence": [
+      "fw",
+      "spec"
+     ]
     }
    ]
   },
@@ -230,7 +299,12 @@
      "connector": 0,
      "speed": "hs",
      "role": "rear USB-A, USB 2 only",
-     "companion": null
+     "companion": null,
+     "evidence": [
+      "fw",
+      "spec",
+      "owner"
+     ]
     }
    ]
   }

@@ -42,6 +42,11 @@ CONNECTORS = {0: "Type A (USB 2)", 3: "Type A (USB 3)", 8: "Type C (USB 2 only)"
 APPLE_X86_MODELS = {"iMac20,1", "iMac20,2", "iMacPro1,1"}
 UINT32 = 2 ** 32
 
+# Desk evidence codes per port (docs/LLMs/re/usb-desk-evidence.md): fw = the firmware's own _UPC/_PLD (BIOS 4005 DSDT),
+# spec = ASUS's published connector counts, owner = the owner's earlier physical mapping (UTBMap source), live = a device
+# seen on that port in the running IORegistry. A USB 3 speed test is a separate, still open item for every SS port.
+EVIDENCE = {"fw", "spec", "owner", "live"}
+
 BUNDLE_ID = "org.ryzentosh.platform"
 MERGE_ID = "com.apple.driver.AppleUSBHostMergeProperties"
 
@@ -205,6 +210,9 @@ def check_schema(data):
                 errs.append("%s: connector must be an int in 0..255" % where)
             if p.get("speed") not in ("hs", "ss"):
                 errs.append("%s: speed must be hs or ss" % where)
+            if "evidence" in p and not (isinstance(p["evidence"], list) and p["evidence"]
+                                        and all(e in EVIDENCE for e in p["evidence"])):
+                errs.append("%s: evidence must be a non-empty list of %s" % (where, sorted(EVIDENCE)))
             if "device" in p and not (isinstance(p["device"], str) and _is_vidpid(p["device"]) and p.get("connector") == 255):
                 errs.append("%s: device must be a 'vvvv:pppp' string and only on an internal (255) port" % where)
             if "companion_index" in p and not _isint(p["companion_index"], 0, UINT32 - 1):
@@ -462,7 +470,7 @@ def pchecks_markdown(data):
            "`bench` FAILs on any other port, on a USB 3 stick that shows up on a USB 2 node, and on a device that is not found. Which physical connector a row is: plug the device, run the row, and write the connector label from the rear I/O panel next to the row in the bench report (the first bench run fills this in; Linux ground truth, bridge task 0007, cross-checks it).",
            "**Sleep/wake is out of the 0.1 checks**: the GPU-neutral setup cannot sleep (`pmset -g assertions` shows the `.Display_boot` system-sleep preventer of the firmware framebuffer); sleep returns with the GPU work.",
            "Raw `Device Speed` is recorded for the report (the numbers are the IOUSBHostFamily enum; the link class is what is checked).", "",
-           "| P | Controller | Port # | Node | Speed | `UsbConnector` | Where | Companion | Bench action | Expected |", "|---|---|---|---|---|---|---|---|---|---|"]
+           "| P | Controller | Port # | Node | Speed | `UsbConnector` | Where | Companion | Desk evidence | USB 3 speed | Bench action | Expected |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     n = 0
     for c in data["controllers"]:
         for p in c["ports"]:
@@ -481,9 +489,10 @@ def pchecks_markdown(data):
             else:
                 act = "none (internal)"
                 exp = ("device `%s` present on this node" % p["device"]) if p.get("device") else "no device known; nothing to check (port kept so no device is lost)"
-            out.append("| P-%02d | %s | %d | %s | %s | %d (%s) | %s | %s | %s | %s |" % (
+            out.append("| P-%02d | %s | %d | %s | %s | %d (%s) | %s | %s | %s | %s | %s | %s |" % (
                 n, c["name"], p["number"], p["name"], p["speed"].upper(), p["connector"], CONNECTORS[p["connector"]],
-                "external" if ext else "internal", p["companion"] if p["companion"] is not None else "-", act, exp))
+                "external" if ext else "internal", p["companion"] if p["companion"] is not None else "-",
+                "+".join(p.get("evidence", ["-"])), "**untested**" if p["speed"] == "ss" else "n/a", act, exp))
     out += ["", "Linux ground truth (bridge task 0007: `lsusb -t`, sysfs `connect_type`) is compared against this table when it arrives; connectors are described as on the rear I/O panel by the labels in `src/usb/b650e-i.json` (`role`).", ""]
     return "\n".join(out)
 
