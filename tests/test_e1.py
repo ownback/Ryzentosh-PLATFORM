@@ -42,8 +42,17 @@ class E1Tests(unittest.TestCase):
     def test_ui_stall_is_pass_with_cost(self):
         self.assertEqual(run([], ui_ok=False, ui_stall=[12.0]), "PASS-WITH-COST")
 
-    def test_retries_in_another_process_abort(self):
-        self.assertEqual(run([line("loginwindow", 90, 0)]), "ABORT")
+    def test_retries_in_a_foreground_process_are_cost_not_abort_unless_the_desktop_stalls(self):
+        self.assertEqual(run([line("Safari", 90, 0)]), "PASS-WITH-COST")
+        self.assertEqual(run([line("loginwindow", 90, 0)], desktop_stall=75.0), "ABORT")
+
+    def test_the_log_tool_matching_its_own_predicate_is_ignored(self):
+        self_hit = json.dumps({"processImagePath": "/usr/bin/log", "processID": 9, "subsystem": "com.apple.log",
+                               "timestamp": "2026-12-07 10:00:00.000+0100", "eventMessage": "args: 'log' 'show' 'AppleSSE service not found'"})
+        self.assertEqual(len(e1.retries_by_process([self_hit])), 0)
+        self.assertEqual(run([self_hit]), "PASS")
+        with open(os.path.join(ROOT, "tools", "bench", "e1-sse.sh")) as f:
+            self.assertIn('process != \"log\" AND eventMessage CONTAINS \"AppleSSE service not found\"', f.read())
 
     def test_missing_evidence_never_passes(self):
         self.assertEqual(run([], runs={"nfcd": 1}), "INCONCLUSIVE")              # passd did not run / launchctl failed
@@ -72,6 +81,17 @@ class E1Tests(unittest.TestCase):
 
     def test_abort_beats_cost(self):
         self.assertEqual(run([], panics=1, probe=[40.0]), "ABORT")
+
+    def test_header_only_log_output_counts_as_zero_records(self):
+        """e1-sse.sh counts compact-style records with this pattern; the header line must not count."""
+        import re
+        pat = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2} ")
+        header = "Timestamp                       Thread     Type        Activity             PID    TTL  "
+        rec = "2026-12-07 10:00:01.123456+0100 0x1b2 Default 0x0 1234 0 passd: [libAppleSSE] open failed"
+        self.assertEqual(sum(bool(pat.match(l)) for l in [header, ""]), 0)
+        self.assertEqual(sum(bool(pat.match(l)) for l in [header, rec]), 1)
+        with open(os.path.join(ROOT, "tools", "bench", "e1-sse.sh")) as f:
+            self.assertIn("[0-9]{4}-[0-9]{2}-[0-9]{2} ", f.read())     # the collector uses the same pattern
 
     def test_cli_exit_codes(self):
         with tempfile.NamedTemporaryFile("w", suffix=".ndjson", delete=False) as f:

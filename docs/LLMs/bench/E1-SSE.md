@@ -5,7 +5,8 @@ Source: PLATFORM#4 (the E-1 plan comment) and `re/RB-0003e-t2-presence.md`. Verd
 Changes since the #4 comment (all make the check stricter or more explicit, none relaxes it):
 - thresholds are numbers in code: `PASS_MAX` 5 s, `COST_MAX` 35 s (above it: ABORT, more than one libAppleSSE wait means something else is wrong), `STALL_ABORT` 60 s, `CRASH_LOOP_REPORTS` 3;
 - a **desktop stall >= 60 s aborts on its own** (#4 required it together with retries in another process); "time to desktop" means login to a usable desktop, not boot;
-- crash loop = >= 3 **crash reports** for passd/nfcd/seserviced/seld since boot; `launchctl` `runs` is informational (it counts on-demand launches);
+- crash loop = >= 3 **crash reports** for passd/nfcd/seserviced/seld since boot; `launchctl` `runs` is informational (it counts on-demand launches; the EFI Lead's checker additionally flags a respawn count against a baseline run);
+- retries in a **foreground** process (Safari, Music, the probe) are PASS-WITH-COST (the 30 s wait reaching the UI), ABORT only together with a desktop stall >= 60 s, as in #4; `/usr/bin/log` matching its own predicate text is excluded (`process != "log"`; found on the bench 2026-12-07);
 - **PASS needs positive evidence**: passd and nfcd ran this boot, libAppleSSE logged something, a cold and a warm probe, the desktop stall and the UI result. A failing query, or `launchctl` answering nothing, is an error or INCONCLUSIVE, never "zero";
 - steps 2-4 stay with the operator because they need the GUI session.
 
@@ -24,9 +25,9 @@ Changes since the #4 comment (all make the check stricter or more explicit, none
 ## Verdict (exit code)
 | Verdict | Condition | Exit |
 |---|---|---|
-| **ABORT** | retries in any process other than passd/nfcd/seserviced; >= 3 crash reports; a kernel panic; a desktop stall >= 60 s; a probe or UI stall > 35 s; (a hang needing a power cycle is the operator's call) | 30 |
+| **ABORT** | >= 3 crash reports; a kernel panic; a desktop stall >= 60 s; a probe or UI stall > 35 s; (a hang needing a power cycle is the operator's call) | 30 |
 | INCONCLUSIVE | any required input missing or contradictory (see above) | 20 |
-| **PASS-WITH-COST** | no abort, inputs complete, a PassKit probe or UI action of 5-35 s | 10 |
+| **PASS-WITH-COST** | no abort, inputs complete, a PassKit probe or UI action of 5-35 s, or retries in a foreground process | 10 |
 | **PASS** | no abort, inputs complete, probes and UI actions <= 5 s, retries (if any) on background workers only | 0 |
 
 On ABORT: revert to the known-good tree (still has the stand-in). On PASS-WITH-COST: do **not** re-add the stand-in; report action, duration and process to the Orchestrator (the owner decides). On PASS: the matrix row becomes "Apple Pay / NFC / Secure Element: not available: needs a Secure Enclave".

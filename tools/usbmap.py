@@ -553,7 +553,10 @@ def main(argv):
         rest = argv[2:]
         usb3, usb2, snapfile, i = [], [], None, 0
         while i < len(rest):
-            if rest[i] in ("--usb3", "--usb2") and i + 1 < len(rest):
+            if rest[i] in ("--usb3", "--usb2"):
+                if i + 1 >= len(rest):
+                    sys.stderr.write("%s needs VID:PID[@CTRL:PORT]\n" % rest[i])
+                    return 2
                 (usb3 if rest[i] == "--usb3" else usb2).append(rest[i + 1])
                 i += 2
             else:

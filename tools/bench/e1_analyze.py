@@ -44,6 +44,8 @@ def retries_by_process(lines):
         if "timestamp" not in rec:      # the trailer line of `log show --style ndjson` ({"count":N,...})
             continue
         proc = os.path.basename(rec.get("processImagePath", "?"))
+        if proc == "log" or rec.get("subsystem") == "com.apple.log":
+            continue            # /usr/bin/log logs its own command line, which contains the predicate text
         key = (proc, rec.get("processID"))
         ts = parse_ts(rec["timestamp"])
         cnt, first, last = out.get(key, (0, ts, ts))
@@ -58,7 +60,9 @@ def verdict(retries, runs, reports, panics, probe, desktop_stall, ui_ok, ui_stal
         span = (last - first).total_seconds()
         facts.append("retries: %s pid %s: %d lines over %.1f s (%.1f x the %d s wait)" % (proc, pid, cnt, span, span / WAIT_SECONDS, WAIT_SECONDS))
         if proc not in BACKGROUND_OK:
-            abort.append("libAppleSSE retries in %s, which is not passd/nfcd/seserviced (operator: abort unless it is a background worker with no stall)" % proc)
+            # #4: ABORT needs a login/desktop stall >= 60 s (handled below); a foreground process that waited
+            # without that is the "wait reaches the UI" case: PASS-WITH-COST, to be reported with action and duration
+            cost.append("libAppleSSE retries in %s (not passd/nfcd/seserviced): the wait reached a foreground process; report the action and duration" % proc)
     if not retries:
         facts.append("retries: none")
     # evidence that the question was actually asked this boot
@@ -87,7 +91,8 @@ def verdict(retries, runs, reports, panics, probe, desktop_stall, ui_ok, ui_stal
     else:
         facts.append("desktop stall at login: %.0f s" % desktop_stall)
         if desktop_stall >= STALL_ABORT:
-            abort.append("desktop stall of %.0f s (>= %d s)" % (desktop_stall, STALL_ABORT))
+            abort.append("desktop stall of %.0f s (>= %d s)%s" % (desktop_stall, STALL_ABORT,
+                         " with libAppleSSE retries in another process" if any(p not in BACKGROUND_OK for p, _ in retries) else ""))
     if len(probe) < 2:
         missing.append("--probe-seconds needs two values (cold, then warm)")
     for i, sec in enumerate(probe):

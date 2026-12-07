@@ -270,6 +270,13 @@ class BenchTests(unittest.TestCase):
             _, errs = usbmap.bench(self.data, snap, usb3=[bad])
             self.assertTrue(any("expected" in e for e in errs), bad)
 
+    def test_bench_flag_without_a_value_is_a_usage_error(self):
+        import subprocess
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "tools", "usbmap.py"), "bench", "--usb3"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("needs VID:PID", r.stderr)
+
     def test_missing_internal_device_and_missing_stick_fail(self):
         devs = {("XH00", 11): ("0b05", "1a5c")}   # Bluetooth missing
         _, errs = usbmap.bench(self.data, passing_snapshot(self.data, devs), usb3=["0781:5572"])
