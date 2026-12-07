@@ -2,7 +2,7 @@
 # E-1 bench: RyzentoshSSE removed (criteria are final, mechanically checkable)
 
 Source: PLATFORM#4 (the E-1 plan comment) and `re/RB-0003e-t2-presence.md`. Verdict logic: `tools/bench/e1_analyze.py` (host-tested in `tests/test_e1.py`); collector: `tools/bench/e1-sse.sh` (runs on the Mac, read-only).
-Changes since the #4 comment (all make the check stricter or more explicit, none relaxes it):
+Changes since the #4 comment (mostly stricter or more explicit; one sentence of #4 is **superseded**: "a retry line in any other process is an abort" now follows #4's own ABORT bullet, i.e. retries in any process outside passd/nfcd/seserviced are PASS-WITH-COST and become ABORT only together with a desktop stall >= 60 s):
 - thresholds are numbers in code: `PASS_MAX` 5 s, `COST_MAX` 35 s (above it: ABORT, more than one libAppleSSE wait means something else is wrong), `STALL_ABORT` 60 s, `CRASH_LOOP_REPORTS` 3;
 - a **desktop stall >= 60 s aborts on its own** (#4 required it together with retries in another process); "time to desktop" means login to a usable desktop, not boot;
 - crash loop = >= 3 **crash reports** for passd/nfcd/seserviced/seld since boot; `launchctl` `runs` is informational (it counts on-demand launches; the EFI Lead's checker additionally flags a respawn count against a baseline run);

@@ -15,7 +15,7 @@ Release 0.1.0-alpha prep (non-GPU EFI; plan: control plane `docs/LLMs/RELEASE-0.
 This repo ships one kext, **RyzentoshPlatform.kext**: NVMe power (replaces NVMeFix), USB port map (replaces USBToolBox + UTBMap), RestrictEvents' jobs, non-CPU sensors, kext-side sleep/wake. ACPI is Ryzentosh-ACPI's. USB audio and I225-V Ethernet are parity rows with no kext work. No SSE code.
 
 ## In flight
-- PR #15: Fable delta pass, then undraft, then tag **v0.1.0-rc1** (pre-release with the zip, sha256 and notes) on the merged commit and tell the Orchestrator.
+- PR #15: Fable READY on c078625 (after CHANGES REQUESTED passes; fixes from the EFI Lead's bench run folded in; a doc wording fix after it). Undrafted. Then tag **v0.1.0-rc1** (pre-release with the zip, sha256 and notes) on the merged commit and tell the Orchestrator.
 - Linux ground truth for the USB map comes from bridge task 0007 (Orchestrator forwards the outbox); compare it with `docs/LLMs/bench/USB-PCHECKS.md` and `src/usb/b650e-i.json`; do not block on it.
 - E-1 logs (Orchestrator's bench): run the criteria via `tools/bench/e1-sse.sh`, update the compatibility matrix rows, close #4.
 - Bench boots are the Orchestrator's; no bench time for the Lead.
