@@ -70,7 +70,7 @@ Status vocabulary. **CONFIRMED** = a physical observation (owner or live) agrees
 | XHC1 #4 SS | same connector | fw type 3 + group pair with 2, spec | fw + spec only (untested) |
 | XHC2 #1 HS | rear USB-A USB 2.0 | fw type 0, spec, owner | CONFIRMED |
 
-Summary for the release matrix: 11 of 17 rows CONFIRMED physically (all HS and internal ports with a device), 1 OPEN and harmless (chipset 17), **6 SS nodes fw + spec only**: their existence on the connector, their USB 3 speed and the HS<->SS pairing have never been observed with a USB 3 device. One USB 3 stick per rear connector settles it.
+Summary for the release matrix: 10 of 17 rows CONFIRMED physically (all HS and internal ports with a device), 1 OPEN and harmless (chipset 17), **6 SS nodes fw + spec only**: their existence on the connector, their USB 3 speed and the HS<->SS pairing have never been observed with a USB 3 device. One USB 3 stick per rear connector settles it.
 
 Not mapped on purpose (case without a front panel): chipset 2, 3, 4 and 7, 8, 9 (front USB 3 header and USB-C connector), 13 and 14 (USB 2 header), 12 (not connectable; likely Aura). **15-port budget:** Apple creates at most 15 ports per controller; the chipset has 8 mapped. Connecting the front panel adds 2, 3, 4, 7, 8, 9 (14 total, fits); adding the USB 2 header as well (13, 14) would make 16, so drop port 17 (nothing on it) first.
 
