@@ -37,19 +37,28 @@ def parse_ioreg(text):
     controllers = []
     ctrl = None
     node = None
+    port_depth = 0
     for line in text.splitlines():
         m = NODE.match(line)
         if m:
             name, loc, cls = m.group(2), m.group(3), m.group(4)
+            depth = len(m.group(1))
             node = None
             if cls == "AppleUSBXHCIPCI":
                 ctrl = {"name": name, "port-count": None, "ports": []}
                 controllers.append(ctrl)
                 node = ("ctrl", ctrl)
             elif ctrl is not None and cls.endswith("XHCIPort") and "USB" in cls:
-                port = {"name": name, "class": cls, "protocols": [], "companions": {}}
+                port = {"name": name, "class": cls, "protocols": [], "companions": {}, "devices": []}
                 ctrl["ports"].append(port)
                 node = ("port", port)
+                port_depth = depth
+            elif (ctrl is not None and ctrl["ports"] and cls == "IOUSBHostDevice"
+                  and depth == port_depth + 2):
+                # a device directly on the last port (devices behind a hub are deeper and ignored)
+                dev = {}
+                ctrl["ports"][-1]["devices"].append(dev)
+                node = ("dev", dev)
             continue
         if node is None:
             continue
@@ -61,6 +70,15 @@ def parse_ioreg(text):
         if kind == "ctrl":
             if key == "port-count":
                 obj["port-count"] = _data_u32(val)
+            continue
+        if kind == "dev":
+            n = _int(val)
+            if key == "idVendor" and n is not None:
+                obj["vid"] = "%04x" % n
+            elif key == "idProduct" and n is not None:
+                obj["pid"] = "%04x" % n
+            elif key == "Device Speed" and n is not None:
+                obj["speed"] = n
             continue
         if key == "usb-port-number":
             obj["number"] = _data_u32(val)

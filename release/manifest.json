@@ -1,0 +1,74 @@
+{
+ "artifacts": {
+  "RyzentoshPlatform.kext.zip": {
+   "sha256": "0a370fc7be4cba5f64c141cf155fb2db0de8d95b1b4ceb330a54386b43458deb"
+  },
+  "RyzentoshPlatform.kext/Contents/Info.plist": {
+   "sha256": "5fb24f41a0940c54e022417c067da061063169f3ce857d6081733f97683aa67d"
+  }
+ },
+ "bundle_id": "org.ryzentosh.platform",
+ "component": "RyzentoshPlatform.kext",
+ "config_plist_changes": {
+  "Kernel -> Add": {
+   "add": {
+    "Arch": "x86_64",
+    "BundlePath": "RyzentoshPlatform.kext",
+    "Comment": "USB port map (Ryzentosh-PLATFORM)",
+    "Enabled": true,
+    "ExecutablePath": "",
+    "MaxKernel": "",
+    "MinKernel": "",
+    "PlistPath": "Contents/Info.plist"
+   },
+   "order": "free: no dependency on any other injected kext",
+   "remove": [
+    "USBToolBox.kext",
+    "UTBMap.kext"
+   ]
+  },
+  "PlatformInfo -> Generic -> SystemProductName": "must equal an entry of supported_models (Apple's matching requires it)"
+ },
+ "contents": "codeless: USB port map personalities (class AppleUSBHostMergeProperties) for the ASUS ROG STRIX B650E-I, BIOS 4005",
+ "controllers": [
+  {
+   "name": "XH00",
+   "pci": "1022:43f7",
+   "port_count": 17,
+   "ports": 8
+  },
+  {
+   "name": "XHC0",
+   "pci": "1022:15b6",
+   "port_count": 4,
+   "ports": 4
+  },
+  {
+   "name": "XHC1",
+   "pci": "1022:15b7",
+   "port_count": 4,
+   "ports": 4
+  },
+  {
+   "name": "XHC2",
+   "pci": "1022:15b8",
+   "port_count": 1,
+   "ports": 1
+  }
+ ],
+ "executable": null,
+ "hardware_test": "pending (release candidate)",
+ "known_issues": [
+  "chipset ports 1 and 5 have never been tested at USB 3 speed",
+  "a SMBIOS model that is not in supported_models makes the personalities not match: the internal USB audio and Bluetooth ports are then lost",
+  "never enable together with USBToolBox + UTBMap"
+ ],
+ "license": "BSD-3-Clause",
+ "reproducible": "tools/build.sh gives the same zip sha256 on macOS and Linux (CI builds twice)",
+ "security_changes": "none (no executable; Apple's own merge class applies the data)",
+ "supported_models": [
+  "MacPro7,1"
+ ],
+ "target_macos_build": "25G241",
+ "version": "0.1.0"
+}

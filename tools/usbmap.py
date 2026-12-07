@@ -9,6 +9,10 @@ uses for the iMac20,1 / iMacPro1,1 xHCI controllers. There is no code in the kex
     usbmap.py check                     the generated plist is in sync, the data is sane, and the
                                         map agrees with the recorded live UTBMap and live IORegistry
     usbmap.py report                    print the map as a table
+    usbmap.py pchecks                   print the bench P-check table (markdown) generated from the map
+    usbmap.py bench [SNAP.json] [--usb3 VID:PID]... [--usb2 VID:PID]...
+                                        bench run: verify-live, the internal devices on their ports, and
+                                        where each named test device landed (must sit on a USB 3 / USB 2 port)
     usbmap.py verify-live [SNAP.json]   device test: compare the map with the running system
                                         (a snapshot from usbmap_ioreg.py, or ioreg itself when omitted):
                                         ports, UsbConnector, speed and companion pairing
@@ -145,6 +149,11 @@ def predict_companions(ctrl):
 
 # ---- checks ----
 
+def _is_vidpid(s):
+    h = "0123456789abcdefABCDEF"
+    return len(s) == 9 and s[4] == ":" and all(ch in h for ch in s[:4] + s[5:])
+
+
 def _isint(x, lo, hi):
     """A real int (not bool, float or str) in [lo, hi]: what Apple reads as an OSNumber/OSData value."""
     return type(x) is int and lo <= x <= hi
@@ -196,6 +205,8 @@ def check_schema(data):
                 errs.append("%s: connector must be an int in 0..255" % where)
             if p.get("speed") not in ("hs", "ss"):
                 errs.append("%s: speed must be hs or ss" % where)
+            if "device" in p and not (isinstance(p["device"], str) and _is_vidpid(p["device"]) and p.get("connector") == 255):
+                errs.append("%s: device must be a 'vvvv:pppp' string and only on an internal (255) port" % where)
             if "companion_index" in p and not _isint(p["companion_index"], 0, UINT32 - 1):
                 errs.append("%s: companion_index must be an int in 0..2^32-1 (Apple reads 32 bits)" % where)
             if p.get("companion") is not None and not _isint(p["companion"], 1, UINT32 - 1):
@@ -360,6 +371,125 @@ def verify_live(data, snap):
     return errs
 
 
+def connector_label(c):
+    return CONNECTORS[c["connector"]]
+
+
+def parse_expect(spec):
+    """'VID:PID' or 'VID:PID@CTRL:PORT' -> (vidpid, (ctrl, port) or None). Raises ValueError on bad input."""
+    vidpid, _, where = spec.partition("@")
+    if not _is_vidpid(vidpid):
+        raise ValueError("expected VID:PID (hex), got %r" % vidpid)
+    if not where:
+        return vidpid.lower(), None
+    ctrl, _, num = where.partition(":")
+    if not ctrl or not num.isdigit():
+        raise ValueError("expected CTRL:PORT after @, got %r" % where)
+    return vidpid.lower(), (ctrl, int(num))
+
+
+def locate(snap, vidpid):
+    """All (controller, port dict) pairs a device vid:pid is attached to directly."""
+    vid, pid = vidpid.lower().split(":")
+    out = []
+    for c in snap["controllers"]:
+        for p in c["ports"]:
+            for d in p.get("devices", []):
+                if d.get("vid") == vid and d.get("pid") == pid:
+                    out.append((c["name"], p))
+    return out
+
+
+def bench(data, snap, usb3=(), usb2=()):
+    """Bench P-checks on a live snapshot. Returns (lines, errors).
+
+    1. verify-live (ports, UsbConnector, speed, companions, hw.model).
+    2. Every internal device in the map is present on its port.
+    3. Each test device named with --usb3 / --usb2 is attached to a port of that speed (a USB 3 device on
+       a USB 2 node means the HS/SS pairing is wrong) and is reported with its connector and location."""
+    lines, errs = [], []
+    errs += ["P-live: " + e for e in verify_live(data, snap)]
+    ports = {(c["name"], p["number"]): p for c in data["controllers"] for p in c["ports"]}
+    for (cname, num), p in sorted(ports.items()):
+        want = p.get("device")
+        if not want:
+            continue
+        hit = [(n, q) for n, q in locate(snap, want) if (n, q["number"]) == (cname, num)]
+        ok = bool(hit)
+        lines.append("%s  internal device %s on %s port %d (%s): %s" % ("PASS" if ok else "FAIL", want, cname, num, p["role"],
+                                                                      "present" if ok else "NOT FOUND"))
+        if not ok:
+            errs.append("P-internal: %s not on %s port %d" % (want, cname, num))
+    for kind, devs in (("ss", usb3), ("hs", usb2)):
+        for spec in devs:
+            try:
+                want, expect_at = parse_expect(spec)
+            except ValueError as e:
+                lines.append("FAIL  bad argument: %s" % e)
+                errs.append("P-device: %s" % e)
+                continue
+            hits = locate(snap, want)
+            if not hits:
+                lines.append("FAIL  test device %s (%s): not attached" % (want, "USB 3" if kind == "ss" else "USB 2"))
+                errs.append("P-device: %s not attached" % want)
+                continue
+            for cname, q in hits:
+                mp = ports.get((cname, q["number"]))
+                if mp is None:
+                    lines.append("FAIL  test device %s on %s port %d: not in the map" % (want, cname, q["number"]))
+                    errs.append("P-device: %s on unmapped port" % want)
+                    continue
+                ok = mp["speed"] == kind and (expect_at is None or expect_at == (cname, mp["number"]))
+                where = "%s port %d (%s), %s, %s, %s" % (cname, mp["number"], mp["name"], connector_label(mp),
+                                                        "internal" if mp["connector"] == 255 else "external", mp["role"])
+                lines.append("%s  test device %s expected on a %s port: landed on %s; raw Device Speed %s"
+                             % ("PASS" if ok else "FAIL", want, "USB 3" if kind == "ss" else "USB 2", where,
+                                [d.get("speed") for d in q.get("devices", []) if (d.get("vid"), d.get("pid")) == tuple(want.lower().split(":"))]))
+                if not ok:
+                    errs.append("P-device: %s landed on %s port %d (%s), expected a %s port%s" % (
+                        want, cname, mp["number"], mp["speed"], kind,
+                        "" if expect_at is None else " at %s port %d" % expect_at))
+    return lines, errs
+
+
+def pchecks_markdown(data):
+    """The bench P-check table, generated from the map so it cannot drift."""
+    out = ["<!-- SPDX-License-Identifier: BSD-3-Clause -->", "<!-- Generated by `python3 -I tools/usbmap.py pchecks`; do not edit. -->",
+           "# USB P-checks (bench, 0.1.0-alpha)", "",
+           "Run on the Mac after the candidate boot (the checkout of this repo is on the Mac; `tools/usbmap_ioreg.py` only reads `ioreg`):", "",
+           "```", "python3 -I tools/usbmap.py verify-live", "python3 -I tools/usbmap.py bench --usb3 <VID:PID of a USB 3 stick> --usb2 <VID:PID of a USB 2 device>", "```", "",
+           "`verify-live` is P-0 (ports, `UsbConnector`, speed, companions, `hw.model` in `models`). Each row names the exact command: `VID:PID@CTRL:PORT` states where the device must land, and",
+           "`bench` FAILs on any other port, on a USB 3 stick that shows up on a USB 2 node, and on a device that is not found. Which physical connector a row is: plug the device, run the row, and write the connector label from the rear I/O panel next to the row in the bench report (the first bench run fills this in; Linux ground truth, bridge task 0007, cross-checks it).",
+           "Raw `Device Speed` is recorded for the report (the numbers are the IOUSBHostFamily enum; the link class is what is checked).", "",
+           "| P | Controller | Port # | Node | Speed | `UsbConnector` | Where | Companion | Bench action | Expected |", "|---|---|---|---|---|---|---|---|---|---|"]
+    n = 0
+    for c in data["controllers"]:
+        for p in c["ports"]:
+            n += 1
+            ext = p["connector"] != 255
+            at = "%s:%d" % (c["name"], p["number"])
+            if p["speed"] == "ss":
+                act = "plug a USB 3 stick, `bench --usb3 VID:PID@%s`" % at
+                exp = "stick on this SS node (port %d)" % p["number"]
+            elif ext and p["companion"] is not None:
+                act = "plug a USB 2 device into the same connector, `bench --usb2 VID:PID@%s`" % at
+                exp = "device on this HS node (port %d); the USB 3 stick on this connector lands on companion port %d (row above/below)" % (p["number"], p["companion"])
+            elif ext:
+                act = "plug a USB 2 device, `bench --usb2 VID:PID@%s`; a USB 3 stick here must run at USB 2 speed" % at
+                exp = "device on this HS node (port %d), no SS node for this connector" % p["number"]
+            else:
+                act = "none (internal)"
+                exp = ("device `%s` present on this node" % p["device"]) if p.get("device") else "no device known; nothing to check (port kept so no device is lost)"
+            out.append("| P-%02d | %s | %d | %s | %s | %d (%s) | %s | %s | %s | %s |" % (
+                n, c["name"], p["number"], p["name"], p["speed"].upper(), p["connector"], CONNECTORS[p["connector"]],
+                "external" if ext else "internal", p["companion"] if p["companion"] is not None else "-", act, exp))
+    out += ["", "Linux ground truth (bridge task 0007: `lsusb -t`, sysfs `connect_type`) is compared against this table when it arrives; connectors are described as on the rear I/O panel by the labels in `src/usb/b650e-i.json` (`role`).", ""]
+    return "\n".join(out)
+
+
+PCHECKS = os.path.join(ROOT, "docs", "LLMs", "bench", "USB-PCHECKS.md")
+
+
 def run_check():
     data = load()
     errs = []
@@ -379,6 +509,11 @@ def run_check():
     snap = load(FIX_IOREG)
     errs += ["ioreg: " + e for e in compare_ioreg(data, snap)]
     errs += ["model: " + e for e in check_model_against_live(data, snap)]
+    try:
+        if read_bytes(PCHECKS).decode() != pchecks_markdown(data):
+            errs.append("pchecks: %s is not what `usbmap.py pchecks` produces" % os.path.relpath(PCHECKS, ROOT))
+    except OSError as e:
+        errs.append("pchecks: %s" % e)
     return errs
 
 
@@ -410,6 +545,35 @@ def main(argv):
         for e in errs:
             print("FAIL", e)
         print("usbmap verify-live:", "FAILED (%d)" % len(errs) if errs else "ok")
+        return 1 if errs else 0
+    if cmd == "pchecks":
+        sys.stdout.write(pchecks_markdown(load()))
+        return 0
+    if cmd == "bench":
+        rest = argv[2:]
+        usb3, usb2, snapfile, i = [], [], None, 0
+        while i < len(rest):
+            if rest[i] in ("--usb3", "--usb2"):
+                if i + 1 >= len(rest):
+                    sys.stderr.write("%s needs VID:PID[@CTRL:PORT]\n" % rest[i])
+                    return 2
+                (usb3 if rest[i] == "--usb3" else usb2).append(rest[i + 1])
+                i += 2
+            else:
+                snapfile = rest[i]
+                i += 1
+        if snapfile:
+            snap = load(snapfile)
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import usbmap_ioreg
+            snap = {"hw_model": usbmap_ioreg.hw_model(), "controllers": usbmap_ioreg.snapshot_live()}
+        lines, errs = bench(load(), snap, usb3, usb2)
+        for l in lines:
+            print(l)
+        for e in errs:
+            print("FAIL", e)
+        print("usbmap bench:", "FAILED (%d)" % len(errs) if errs else "ok")
         return 1 if errs else 0
     if cmd == "report":
         data = load()
