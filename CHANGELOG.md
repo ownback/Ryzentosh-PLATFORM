@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/). Release stages: research → alpha → beta → stable.
 
 ## [Unreleased]
-- USB desk evidence (`re/usb-desk-evidence.md`, `tools/research/fw_usb_decode.py`): the firmware's own port descriptions, ASUS connector counts and a sibling board's public map agree with every mapped row; USB 3 speed of the six SS nodes remains untested (broader than the rc1 note). USB-PCHECKS gained "Desk evidence" and "USB 3 speed" columns.
+- USB desk evidence (`re/usb-desk-evidence.md`, `tools/research/fw_usb_decode.py`): the firmware's own port descriptions, ASUS connector counts and a sibling board's public map agree with every mapped row; the six SS nodes (existence, USB 3 speed, pairing) remain physically untested (broader than the rc1 note). USB-PCHECKS gained "Desk evidence" and "USB 3 speed" columns.
 - USB P-checks and TESTPLAN: sleep/wake is out of the 0.1 checks (GPU-neutral setup cannot sleep). E-1 result posted in #4 (kept; first observation of the 30 s wait).
 - 0.1.0-alpha prep: bench tooling (`usbmap.py bench`/`pchecks`, `tools/bench/e1-sse.sh` + verdict logic, NVMe `built-in` hand-off), `release/manifest.json` + rc1 notes, cross-host reproducible `tools/build.sh` (same zip hash on macOS and Linux).
 - Research: NVMe power (`docs/LLMs/re/RE-nvme-power.md` + findings, #13): Apple's driver never sets APST on x86_64; config-only parity is `built-in` on the SSD; APST is the one NVMeFix feature with no Mac equivalent (decision by A/B measurement); ASPM is closed by the root port.

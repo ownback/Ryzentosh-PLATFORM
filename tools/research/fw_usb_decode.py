@@ -66,7 +66,8 @@ def xh00_gpld(a, arg1=1):
     return visible, XH00_PTGN[l3]
 
 
-# --- CPU xHCIs: methods are small; ports 1-2 are USB 2, 3-4 are USB 3 ---
+# --- CPU xHCIs: the methods are tiny, so the values are read off the disassembly and kept as constants, not transcribed code;
+# connectable is always yes and visible always true for the existing ports. Ports 1-2 are USB 2, 3-4 are USB 3. ---
 def cpu_type(ctrl, port):
     """Connector type for XHC0/XHC1/XHC2 ports (GUPC of each RHUB)."""
     if ctrl == "XHC0":

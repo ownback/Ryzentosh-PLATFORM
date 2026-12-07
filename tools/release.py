@@ -50,7 +50,7 @@ def build_manifest():
         },
         "security_changes": "none (no executable; Apple's own merge class applies the data)",
         "known_issues": [
-            "chipset ports 1 and 5 have never been tested at USB 3 speed",
+            "the six SS nodes (chipset 1 and 5, XHC0 3 and 4, XHC1 3 and 4) and the HS<->SS pairing were never observed with a USB 3 device (firmware descriptions and ASUS counts agree with the map: docs/LLMs/re/usb-desk-evidence.md)",
             "a SMBIOS model that is not in supported_models makes the personalities not match: the internal USB audio and Bluetooth ports are then lost",
             "never enable together with USBToolBox + UTBMap",
             "sleep/wake is not checked in 0.1: the GPU-neutral setup cannot sleep (firmware framebuffer holds the .Display_boot sleep preventer)",

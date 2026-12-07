@@ -22,7 +22,7 @@ In `config.plist` `Kernel -> Add`: **remove** `USBToolBox.kext` and `UTBMap.kext
 `docs/LLMs/bench/USB-PCHECKS.md` (generated per port) with `python3 -I tools/usbmap.py verify-live` and `bench`. Sleep/wake is not part of the 0.1 checks (the GPU-neutral setup cannot sleep).
 
 ## Known issues
-- Hardware test pending: this is a candidate. Chipset ports 1 and 5 were never tested at USB 3 speed.
+- Hardware test pending: this is a candidate. **None of the six SS nodes** (chipset 1 and 5, XHC0 3 and 4, XHC1 3 and 4) and the HS<->SS pairing was ever observed with a USB 3 device; the firmware's own descriptions and ASUS's connector counts agree with the map (`docs/LLMs/re/usb-desk-evidence.md`).
 - Matching is by the controller's ACPI name (`XH00` exists because of the EFI's chipset-PCIe-tree DSDT patch, which must stay).
 - Apple creates at most 15 ports per controller (25G241); 8 of the chipset's 17 are mapped (front-panel headers and the AURA controller are not).
 

@@ -39,8 +39,7 @@
      "companion": 6,
      "evidence": [
       "fw",
-      "spec",
-      "owner"
+      "spec"
      ]
     },
     {
@@ -52,8 +51,7 @@
      "companion": 10,
      "evidence": [
       "fw",
-      "spec",
-      "owner"
+      "spec"
      ]
     },
     {
@@ -193,8 +191,7 @@
      "companion": 1,
      "evidence": [
       "fw",
-      "spec",
-      "owner"
+      "spec"
      ]
     },
     {

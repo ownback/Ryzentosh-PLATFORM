@@ -16,8 +16,8 @@ Raw `Device Speed` is recorded for the report (the numbers are the IOUSBHostFami
 
 | P | Controller | Port # | Node | Speed | `UsbConnector` | Where | Companion | Desk evidence | USB 3 speed | Bench action | Expected |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| P-01 | XH00 | 1 | SS01 | SS | 10 (Type C without switch) | external | 6 | fw+spec+owner | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XH00:1` | stick on this SS node (port 1) |
-| P-02 | XH00 | 5 | SS05 | SS | 3 (Type A (USB 3)) | external | 10 | fw+spec+owner | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XH00:5` | stick on this SS node (port 5) |
+| P-01 | XH00 | 1 | SS01 | SS | 10 (Type C without switch) | external | 6 | fw+spec | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XH00:1` | stick on this SS node (port 1) |
+| P-02 | XH00 | 5 | SS05 | SS | 3 (Type A (USB 3)) | external | 10 | fw+spec | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XH00:5` | stick on this SS node (port 5) |
 | P-03 | XH00 | 6 | HS01 | HS | 10 (Type C without switch) | external | 1 | fw+spec+owner | n/a | plug a USB 2 device into the same connector, `bench --usb2 VID:PID@XH00:6` | device on this HS node (port 6); the USB 3 stick on this connector lands on companion port 1 (row above/below) |
 | P-04 | XH00 | 10 | HS05 | HS | 3 (Type A (USB 3)) | external | 5 | fw+spec+owner | n/a | plug a USB 2 device into the same connector, `bench --usb2 VID:PID@XH00:10` | device on this HS node (port 10); the USB 3 stick on this connector lands on companion port 5 (row above/below) |
 | P-05 | XH00 | 11 | HS06 | HS | 255 (internal) | internal | - | fw+live | n/a | none (internal) | device `0b05:1a5c` present on this node |
@@ -26,7 +26,7 @@ Raw `Device Speed` is recorded for the report (the numbers are the IOUSBHostFami
 | P-08 | XH00 | 17 | HS12 | HS | 255 (internal) | internal | - | fw | n/a | none (internal) | no device known; nothing to check (port kept so no device is lost) |
 | P-09 | XHC0 | 1 | HS01 | HS | 9 (Type C with switch) | external | 3 | fw+spec+owner | n/a | plug a USB 2 device into the same connector, `bench --usb2 VID:PID@XHC0:1` | device on this HS node (port 1); the USB 3 stick on this connector lands on companion port 3 (row above/below) |
 | P-10 | XHC0 | 2 | HS02 | HS | 3 (Type A (USB 3)) | external | 4 | fw+spec+live | n/a | plug a USB 2 device into the same connector, `bench --usb2 VID:PID@XHC0:2` | device on this HS node (port 2); the USB 3 stick on this connector lands on companion port 4 (row above/below) |
-| P-11 | XHC0 | 3 | SS01 | SS | 9 (Type C with switch) | external | 1 | fw+spec+owner | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XHC0:3` | stick on this SS node (port 3) |
+| P-11 | XHC0 | 3 | SS01 | SS | 9 (Type C with switch) | external | 1 | fw+spec | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XHC0:3` | stick on this SS node (port 3) |
 | P-12 | XHC0 | 4 | SS02 | SS | 3 (Type A (USB 3)) | external | 2 | fw+spec | **untested** | plug a USB 3 stick, `bench --usb3 VID:PID@XHC0:4` | stick on this SS node (port 4) |
 | P-13 | XHC1 | 1 | HS01 | HS | 3 (Type A (USB 3)) | external | 3 | fw+spec+live | n/a | plug a USB 2 device into the same connector, `bench --usb2 VID:PID@XHC1:1` | device on this HS node (port 1); the USB 3 stick on this connector lands on companion port 3 (row above/below) |
 | P-14 | XHC1 | 2 | HS02 | HS | 3 (Type A (USB 3)) | external | 4 | fw+spec+owner | n/a | plug a USB 2 device into the same connector, `bench --usb2 VID:PID@XHC1:2` | device on this HS node (port 2); the USB 3 stick on this connector lands on companion port 4 (row above/below) |
