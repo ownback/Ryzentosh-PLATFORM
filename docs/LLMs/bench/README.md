@@ -7,4 +7,4 @@
 | USB: RyzentoshPlatform.kext in, USBToolBox + UTBMap out | [USB-PCHECKS.md](USB-PCHECKS.md) (generated) | `tools/usbmap.py verify-live`, `tools/usbmap.py bench` (Mac) |
 | NVMe `built-in` | [NVME-BUILTIN.md](NVME-BUILTIN.md) | `diskutil info`, `ioreg` (Mac) |
 
-All of it is read-only on the system. The Orchestrator runs the bench boots.
+All of it is read-only on the system. Bench boots are run by the PR thread's staging session under `tools/efi-lock` (see the shared skill's `efi-and-boot.md`).
