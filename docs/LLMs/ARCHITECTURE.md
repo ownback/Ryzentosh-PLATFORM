@@ -1,6 +1,6 @@
 # ARCHITECTURE: Ryzentosh-PLATFORM
 
-Maintained by repo-cartographer. The USB port map exists (data + generator + checker, no kernel code); everything else below is the **planned** shape.
+Refreshed by repo-scout for the Project Architect. The USB port map exists (data + generator + checker, no kernel code); everything else below is the **planned** shape.
 
 ## Components (planned)
 - `RyzentoshPlatform.kext`: one bundle with these parts, each its own IOKit personality or class, so each can be tested alone:
